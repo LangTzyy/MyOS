@@ -20,6 +20,9 @@ export default function Topbar({ onMenu }: { onMenu: () => void }) {
       >
         <Menu size={18} />
       </button>
+      <span className="truncate text-sm font-medium sm:hidden">
+        {crumbs[crumbs.length - 1]}
+      </span>
       <nav
         aria-label="Breadcrumb"
         className="hidden text-sm text-muted sm:block"

@@ -17,7 +17,7 @@ export default function AppLayout() {
     setDrawer(false);
   }, [pathname]);
   return (
-    <div className="flex h-dvh">
+    <div className="flex h-dvh overflow-x-hidden">
       <div
         className={`hidden shrink-0 transition-[width] duration-200 md:block ${collapsed ? "w-[68px]" : "w-60"} max-lg:!w-[68px]`}
       >
@@ -61,7 +61,7 @@ export default function AppLayout() {
       </AnimatePresence>
       <div className="flex min-w-0 flex-1 flex-col overflow-y-auto">
         <Topbar onMenu={() => setDrawer(true)} />
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 md:px-8 md:py-8">
+        <main className="mx-auto w-full max-w-6xl flex-1 px-3.5 py-5 sm:px-6 md:px-8 md:py-8">
           <motion.div
             key={pathname}
             initial={{ opacity: 0, y: 6 }}

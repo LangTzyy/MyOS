@@ -1,6 +1,6 @@
 # MyFinance — Manajemen Keuangan Pribadi
 
-MyFinance adalah aplikasi web manajemen keuangan pribadi (*single-user*) berbahasa Indonesia untuk mencatat transaksi, mengelola dompet, memantau anggaran, target tabungan, dan laporan keuangan. Aplikasi ini dibangun dengan React dan TypeScript menggunakan Vite.
+MyFinance adalah aplikasi web pencatat keuangan pribadi (*single-user*) berbahasa Indonesia untuk mencatat pemasukan, pengeluaran, transfer antar dompet, serta memantau posisi saldo pada dompet tunai maupun rekening bank. Aplikasi ini dibangun dengan React dan TypeScript menggunakan Vite dan menyimpan data secara lokal di browser (`localStorage`).
 
 > Nama aplikasi (`APP_NAME`) dan tagline (`APP_TAGLINE`) tersimpan terpusat di `src/config/app.ts` agar mudah diubah sewaktu-waktu.
 
@@ -37,53 +37,60 @@ npm run preview  # Menjalankan preview build produksi
 ```text
 src/
 ├── components/
-│   ├── layout/      # Kerangka halaman (AppLayout), sidebar, topbar, dan logo
-│   └── ui/          # Komponen UI yang digunakan kembali (FormModal, PageHeader, Section)
+│   ├── layout/        # Kerangka halaman (AppLayout), sidebar, topbar, dan logo
+│   ├── settings/      # Pengelolaan kategori transaksi (CategoryManager)
+│   ├── transactions/  # Modal tambah/ubah transaksi (TransactionModal)
+│   └── ui/            # Komponen UI yang digunakan kembali (FormModal, ConfirmDialog, PageHeader, Section)
 ├── config/
-│   └── app.ts       # Konstanta branding aplikasi (APP_NAME, APP_TAGLINE)
+│   └── app.ts         # Konstanta branding aplikasi (APP_NAME, APP_TAGLINE)
+├── data/
+│   └── seed.ts        # Data dummy awal (dompet, kategori, dan transaksi 3 bulan terakhir)
 ├── lib/
-│   ├── cn.ts        # Helper penggabungan class Tailwind
-│   └── money.ts     # Utilitas formatRupiah() dan parseRupiah()
-├── pages/           # Halaman aplikasi (Dashboard, Transaksi, Dompet, Anggaran, Target, Laporan, Pengaturan)
+│   ├── cn.ts          # Helper penggabungan class Tailwind
+│   ├── finance.ts     # Selector saldo dompet, ringkasan pemasukan/pengeluaran, dan helper periode
+│   ├── icons.tsx      # Peta dan komponen ikon Lucide dinamis
+│   └── money.ts       # Utilitas formatRupiah() dan parseRupiah()
+├── pages/             # Halaman aplikasi (Dashboard, Transactions, Wallets, Reports, Settings)
 ├── routes/
-│   └── nav.ts       # Konfigurasi navigasi utama dan sekunder
+│   └── nav.ts         # Konfigurasi navigasi utama dan sekunder
+├── store/
+│   └── TransactionContext.tsx  # React Context + useReducer + persistensi localStorage
 ├── types/
-│   └── index.ts     # Tipe domain keuangan (Wallet, Category, Transaction, Budget, SavingsGoal)
-├── App.tsx          # Definisi rute
-├── index.css        # Gaya global dan variabel warna tema
-└── main.tsx         # Entry point React
+│   └── index.ts       # Tipe domain keuangan (Wallet, Category, Transaction)
+├── App.tsx            # Definisi rute
+├── index.css          # Gaya global dan variabel warna tema
+└── main.tsx           # Entry point React (membungkus <App /> dengan TransactionProvider)
 ```
 
 ## Halaman aplikasi
 
 | Rute | Halaman | Fungsi |
 | --- | --- | --- |
-| `/dashboard` | Dashboard | Ringkasan kondisi keuangan pribadi |
-| `/transaksi` | Transaksi | Pencatatan pemasukan, pengeluaran, dan transfer antar dompet |
-| `/dompet` | Dompet | Pengelolaan akun kas, rekening bank, dan e-wallet |
-| `/anggaran` | Anggaran | Pengaturan batas pengeluaran bulanan per kategori |
-| `/target` | Target | Pemantauan progres tabungan dan tujuan finansial |
-| `/laporan` | Laporan | Analisis arus kas dan ringkasan pengeluaran |
-| `/pengaturan` | Pengaturan | Preferensi tampilan (toggle tema Gelap / Terang) |
+| `/dashboard` | Dashboard | Total saldo semua dompet, saldo per dompet, ringkasan bulan ini, 5 transaksi terakhir, dan tombol cepat tambah transaksi |
+| `/transaksi` | Transaksi | Daftar/tabel transaksi dengan filter (bulan, dompet, tipe, kategori), pencarian catatan, dan CRUD pemasukan/pengeluaran/transfer |
+| `/dompet` | Dompet | Total saldo keseluruhan, kartu dompet (`Tunai` / `Rekening`) dengan saldo terhitung, CRUD dompet, dan tautan ke riwayat transaksi per dompet |
+| `/laporan` | Laporan | Grafik Recharts pemasukan vs pengeluaran per bulan serta pengeluaran per kategori dengan filter bulan (transfer dikecualikan) |
+| `/pengaturan` | Pengaturan | Toggle tema (Gelap/Terang), CRUD kategori transaksi, serta tombol Reset ke Data Dummy dan Hapus Semua Data |
 
 Akses ke `/` maupun rute lain yang tidak terdaftar akan diarahkan ke `/dashboard`.
 
 ## Model data dan konvensi
 
-Tipe domain didefinisikan di `src/types/index.ts` (`Wallet`, `Category`, `Transaction`, `Budget`, dan `SavingsGoal`):
+Tipe domain didefinisikan di `src/types/index.ts` (`Wallet`, `Category`, dan `Transaction`):
 
 - **Nominal Rupiah**: Semua nilai uang bertipe integer rupiah (tanpa desimal). Pemformatan dan parsing disediakan di `src/lib/money.ts` (`formatRupiah` memakai `Intl.NumberFormat("id-ID", currency: "IDR")` dan `parseRupiah`).
-- **Saldo Dompet**: `Wallet` hanya menyimpan `initialBalance`. Saldo terkini dihitung dari `initialBalance` ditambah transaksi terkait, bukan disimpan sebagai field terpisah.
-- **Format Tanggal**: Field tanggal kalender (seperti `Transaction.date` dan `SavingsGoal.deadline`) menggunakan format `"YYYY-MM-DD"`, sedangkan `createdAt` dan `updatedAt` menggunakan timestamp ISO lengkap.
+- **Saldo Dompet**: `Wallet` hanya menyimpan `initialBalance` dengan jenis `"tunai"` atau `"rekening"`. Saldo saat ini selalu dihitung dinamis (`initialBalance + pemasukan - pengeluaran + transfer masuk - transfer keluar`) melalui `computeWalletBalance` / `getWalletBalance`.
+- **Transfer**: Transaksi bertipe `"transfer"` memindahkan saldo dari `walletId` ke `toWalletId` (harus berbeda) dan **tidak** dihitung sebagai pemasukan maupun pengeluaran pada ringkasan dan laporan.
+- **Format Tanggal**: Field tanggal kalender (`Transaction.date`) menggunakan format `"YYYY-MM-DD"`, sedangkan `createdAt` dan `updatedAt` menggunakan timestamp ISO lengkap.
+- **Validasi & Proteksi Hapus**: Nominal wajib `> 0` (integer), dompet atau kategori yang masih dipakai transaksi tidak dapat dihapus, dan pengeluaran/transfer yang membuat saldo dompet menjadi negatif menampilkan peringatan non-blocking.
 
-## Status implementasi
+## Penyimpanan data
 
-Proyek ini masih dalam tahap fondasi awal:
+State dikelola oleh `TransactionProvider` di `src/store/TransactionContext.tsx` dan disimpan secara otomatis di browser menggunakan `localStorage` dengan key `myfinance:data`.
 
-- Halaman fitur (`Dashboard`, `Transaksi`, `Dompet`, `Anggaran`, `Target`, `Laporan`) masih berupa placeholder dengan `PageHeader` dan belum berisi logika bisnis.
-- Belum ada store/state transaksi maupun integrasi penyimpanan persisten atau backend (seperti Firebase).
-- Kontrol pencarian dan notifikasi di topbar masih bersifat placeholder UI.
-- Status buka/tutup sidebar tetap tersimpan secara lokal di `localStorage` (`myos:sidebar`).
+- Jika `localStorage` kosong atau berisi JSON yang tidak valid, aplikasi otomatis memuat data contoh dari `src/data/seed.ts` (3 dompet: `Dompet Tunai`, `BCA`, `BRI`; 10 kategori; serta 50 transaksi dalam 3 bulan terakhir dari tanggal saat ini).
+- Pengguna dapat mengembalikan data contoh lewat **Reset ke Data Dummy** atau mengosongkan seluruh data lewat **Hapus Semua Data** di halaman **Pengaturan**.
+- Status buka/tutup sidebar disimpan di `localStorage` (`myos:sidebar`).
 
 ## Tema
 

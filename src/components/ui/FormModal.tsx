@@ -2,45 +2,256 @@ import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
 
-export interface Field { name: string; label: string; type?: "text" | "textarea" | "select" | "date"; options?: [string, string][]; required?: boolean; placeholder?: string; value?: string }
-interface Props { open: boolean; onClose: () => void; title: string; fields: Field[]; submitLabel: string; onSubmit: (v: Record<string, string>) => void }
-const cls = "w-full rounded-lg border border-line bg-bg px-3 py-2 text-sm outline-none placeholder:text-muted focus:border-muted";
+export interface Field {
+  name: string;
+  label: string;
+  type?: "text" | "textarea" | "select" | "date" | "month";
+  options?: [string, string][];
+  required?: boolean;
+  placeholder?: string;
+  value?: string;
+  inputMode?: "text" | "numeric" | "decimal";
+  visible?: (values: Record<string, string>) => boolean;
+}
 
-export default function FormModal({ open, onClose, title, fields, submitLabel, onSubmit }: Props) {
-  const init = () => Object.fromEntries(fields.map((f) => [f.name, f.value ?? (f.type === "select" ? f.options![0][0] : "")]));
-  const [v, setV] = useState<Record<string, string>>(init);
-  useEffect(() => { if (open) setV(init()); }, [open]);
+interface Props {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  fields: Field[] | ((values: Record<string, string>) => Field[]);
+  submitLabel: string;
+  onSubmit: (v: Record<string, string>) => void;
+  validate?: (v: Record<string, string>) => Record<string, string>;
+  warning?: (v: Record<string, string>) => string | null;
+  onFieldChange?: (
+    name: string,
+    value: string,
+    current: Record<string, string>,
+  ) => Record<string, string>;
+}
+
+const cls =
+  "w-full rounded-lg border border-line bg-bg px-3 py-2 text-base outline-none placeholder:text-muted focus:border-accent sm:text-sm";
+
+export default function FormModal({
+  open,
+  onClose,
+  title,
+  fields,
+  submitLabel,
+  onSubmit,
+  validate,
+  warning,
+  onFieldChange,
+}: Props) {
+  const resolveInitial = () => {
+    const baseFields = typeof fields === "function" ? fields({}) : fields;
+    const initial: Record<string, string> = {};
+    for (const f of baseFields) {
+      initial[f.name] =
+        f.value ?? (f.type === "select" ? (f.options?.[0]?.[0] ?? "") : "");
+    }
+    if (typeof fields === "function") {
+      const refined = fields(initial);
+      for (const f of refined) {
+        if (!(f.name in initial)) {
+          initial[f.name] =
+            f.value ?? (f.type === "select" ? (f.options?.[0]?.[0] ?? "") : "");
+        }
+      }
+    }
+    return initial;
+  };
+
+  const [v, setV] = useState<Record<string, string>>(resolveInitial);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (open) {
+      setV(resolveInitial());
+      setErrors({});
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
   useEffect(() => {
     if (!open) return;
-    const h = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    const h = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
   }, [open, onClose]);
-  const set = (k: string, val: string) => setV((x) => ({ ...x, [k]: val }));
+
+  const activeFields = (typeof fields === "function" ? fields(v) : fields).filter(
+    (f) => (f.visible ? f.visible(v) : true),
+  );
+
+  const set = (k: string, val: string) => {
+    setV((prev) => {
+      const next = onFieldChange
+        ? onFieldChange(k, val, { ...prev, [k]: val })
+        : { ...prev, [k]: val };
+      return next;
+    });
+    setErrors((prev) => {
+      if (!prev[k] && !prev._form) return prev;
+      const copy = { ...prev };
+      delete copy[k];
+      delete copy._form;
+      return copy;
+    });
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const nextErrors: Record<string, string> = {};
+
+    for (const f of activeFields) {
+      if (f.required && !(v[f.name] ?? "").trim()) {
+        nextErrors[f.name] = `${f.label} wajib diisi.`;
+      }
+    }
+
+    if (validate) {
+      const customErrors = validate(v);
+      for (const [k, msg] of Object.entries(customErrors)) {
+        if (msg && !nextErrors[k]) {
+          nextErrors[k] = msg;
+        }
+      }
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      return;
+    }
+
+    onSubmit(v);
+    onClose();
+  };
+
   return (
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={title}>
-          <motion.div className="absolute inset-0 bg-black/60" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
-          <motion.form onSubmit={(e) => { e.preventDefault(); onSubmit(v); onClose(); }}
+        <div
+          className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={title}
+        >
+          <motion.div
+            className="absolute inset-0 bg-black/60"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={onClose}
+          />
+          <motion.form
+            noValidate
+            onSubmit={handleSubmit}
             className="relative max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-2xl border border-line bg-surface p-5 shadow-2xl sm:rounded-2xl"
-            initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 24 }} transition={{ duration: 0.16 }}>
-            <div className="mb-4 flex items-center justify-between"><h2 className="font-medium">{title}</h2>
-              <button type="button" onClick={onClose} aria-label="Tutup" className="rounded-md p-1.5 text-muted hover:bg-elevated hover:text-fg"><X size={16} /></button></div>
-            <div className="space-y-4">
-              {fields.map((f, i) => (
-                <label key={f.name} className="block text-sm"><span className="mb-1.5 block text-xs text-sub">{f.label}{f.required && " *"}</span>
-                  {f.type === "textarea" ? <textarea rows={3} className={cls} required={f.required} placeholder={f.placeholder} value={v[f.name] ?? ""} onChange={(e) => set(f.name, e.target.value)} />
-                  : f.type === "select" ? <select className={cls} value={v[f.name] ?? ""} onChange={(e) => set(f.name, e.target.value)}>{f.options!.map(([val, l]) => <option key={val} value={val}>{l}</option>)}</select>
-                  : <input autoFocus={i === 0} type={f.type ?? "text"} className={cls} required={f.required} placeholder={f.placeholder} value={v[f.name] ?? ""} onChange={(e) => set(f.name, e.target.value)} />}
-                </label>))}
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 24 }}
+            transition={{ duration: 0.16 }}
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="font-medium">{title}</h2>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Tutup"
+                className="rounded-md p-1.5 text-muted hover:bg-elevated hover:text-fg"
+              >
+                <X size={16} />
+              </button>
             </div>
-            <div className="mt-6 flex justify-end gap-2">
-              <button type="button" onClick={onClose} className="h-9 rounded-lg border border-line px-3.5 text-sm hover:bg-elevated">Batal</button>
-              <button type="submit" className="h-9 rounded-lg bg-fg px-3.5 text-sm font-medium text-bg hover:opacity-90">{submitLabel}</button>
+            {errors._form && (
+              <div
+                role="alert"
+                className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-400"
+              >
+                {errors._form}
+              </div>
+            )}
+            {(() => {
+              const warningMsg = warning?.(v);
+              return warningMsg ? (
+                <div
+                  role="status"
+                  className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-500"
+                >
+                  {warningMsg}
+                </div>
+              ) : null;
+            })()}
+            <div className="space-y-4">
+              {activeFields.map((f, i) => (
+                <label key={f.name} className="block text-sm">
+                  <span className="mb-1.5 block text-xs text-sub">
+                    {f.label}
+                    {f.required && " *"}
+                  </span>
+                  {f.type === "textarea" ? (
+                    <textarea
+                      rows={3}
+                      className={cls}
+                      required={f.required}
+                      placeholder={f.placeholder}
+                      value={v[f.name] ?? ""}
+                      onChange={(e) => set(f.name, e.target.value)}
+                    />
+                  ) : f.type === "select" ? (
+                    <select
+                      className={cls}
+                      value={v[f.name] ?? ""}
+                      onChange={(e) => set(f.name, e.target.value)}
+                    >
+                      {(f.options ?? []).map(([val, l]) => (
+                        <option key={val} value={val}>
+                          {l}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      autoFocus={i === 0}
+                      type={f.type ?? "text"}
+                      inputMode={f.inputMode}
+                      className={cls}
+                      required={f.required}
+                      placeholder={f.placeholder}
+                      value={v[f.name] ?? ""}
+                      onChange={(e) => set(f.name, e.target.value)}
+                    />
+                  )}
+                  {errors[f.name] && (
+                    <span className="mt-1 block text-xs text-red-400">
+                      {errors[f.name]}
+                    </span>
+                  )}
+                </label>
+              ))}
+            </div>
+            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                onClick={onClose}
+                className="h-10 w-full rounded-lg border border-line px-3.5 text-sm hover:bg-elevated sm:h-9 sm:w-auto"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                className="h-10 w-full rounded-lg bg-fg px-3.5 text-sm font-medium text-bg hover:opacity-90 sm:h-9 sm:w-auto"
+              >
+                {submitLabel}
+              </button>
             </div>
           </motion.form>
-        </div>)}
+        </div>
+      )}
     </AnimatePresence>
   );
 }
