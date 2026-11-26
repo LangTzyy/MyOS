@@ -1,26 +1,22 @@
 import {
-  LayoutDashboard,
-  CheckSquare,
-  FolderKanban,
-  Target,
-  StickyNote,
-  BookOpen,
-  CalendarDays,
-  Sparkles,
+  ArrowLeftRight,
   BarChart3,
+  LayoutDashboard,
+  PieChart,
   Settings,
+  Target,
+  Wallet,
 } from "lucide-react";
+
 export const mainNav = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { to: "/tasks", label: "Tasks", icon: CheckSquare },
-  { to: "/projects", label: "Projects", icon: FolderKanban },
-  { to: "/goals", label: "Goals", icon: Target },
-  { to: "/notes", label: "Notes", icon: StickyNote },
-  { to: "/knowledge", label: "Knowledge", icon: BookOpen },
-  { to: "/calendar", label: "Calendar", icon: CalendarDays },
-  { to: "/analytics", label: "Analytics", icon: BarChart3 },
+  { to: "/transaksi", label: "Transaksi", icon: ArrowLeftRight },
+  { to: "/dompet", label: "Dompet", icon: Wallet },
+  { to: "/anggaran", label: "Anggaran", icon: PieChart },
+  { to: "/target", label: "Target", icon: Target },
+  { to: "/laporan", label: "Laporan", icon: BarChart3 },
 ];
+
 export const secondaryNav = [
-  { to: "/assistant", label: "AI Assistant", icon: Sparkles },
-  { to: "/settings", label: "Settings", icon: Settings },
+  { to: "/pengaturan", label: "Pengaturan", icon: Settings },
 ];

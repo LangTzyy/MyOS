@@ -80,7 +80,7 @@ export default function Sidebar({
       >
         <Logo compact={c} />
       </div>
-      <nav className="flex flex-1 flex-col gap-0.5" aria-label="Main">
+      <nav className="flex flex-1 flex-col gap-0.5" aria-label="Navigasi utama">
         {mainNav.map((n) => (
           <Item key={n.to} {...n} collapsed={c} onClick={onNavigate} />
         ))}
@@ -101,13 +101,13 @@ export default function Sidebar({
         {!c && (
           <div className="min-w-0 flex-1 leading-tight">
             <div className="truncate text-sm">Gilang</div>
-            <div className="truncate text-xs text-muted">Personal</div>
+            <div className="truncate text-xs text-muted">Pribadi</div>
           </div>
         )}
         {!mobile && onToggle && !c && (
           <button
             onClick={onToggle}
-            aria-label="Collapse sidebar"
+            aria-label="Ciutkan sidebar"
             className="rounded-md p-1.5 text-muted hover:bg-elevated hover:text-fg"
           >
             <PanelLeftClose size={16} />
@@ -117,7 +117,7 @@ export default function Sidebar({
       {!mobile && onToggle && c && (
         <button
           onClick={onToggle}
-          aria-label="Expand sidebar"
+          aria-label="Luaskan sidebar"
           className="mx-auto mt-2 rounded-md p-1.5 text-muted hover:bg-elevated hover:text-fg"
         >
           <PanelLeftOpen size={16} />

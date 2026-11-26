@@ -26,7 +26,7 @@ export default function FormModal({ open, onClose, title, fields, submitLabel, o
             className="relative max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-2xl border border-line bg-surface p-5 shadow-2xl sm:rounded-2xl"
             initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 24 }} transition={{ duration: 0.16 }}>
             <div className="mb-4 flex items-center justify-between"><h2 className="font-medium">{title}</h2>
-              <button type="button" onClick={onClose} aria-label="Close" className="rounded-md p-1.5 text-muted hover:bg-elevated hover:text-fg"><X size={16} /></button></div>
+              <button type="button" onClick={onClose} aria-label="Tutup" className="rounded-md p-1.5 text-muted hover:bg-elevated hover:text-fg"><X size={16} /></button></div>
             <div className="space-y-4">
               {fields.map((f, i) => (
                 <label key={f.name} className="block text-sm"><span className="mb-1.5 block text-xs text-sub">{f.label}{f.required && " *"}</span>
@@ -36,7 +36,7 @@ export default function FormModal({ open, onClose, title, fields, submitLabel, o
                 </label>))}
             </div>
             <div className="mt-6 flex justify-end gap-2">
-              <button type="button" onClick={onClose} className="h-9 rounded-lg border border-line px-3.5 text-sm hover:bg-elevated">Cancel</button>
+              <button type="button" onClick={onClose} className="h-9 rounded-lg border border-line px-3.5 text-sm hover:bg-elevated">Batal</button>
               <button type="submit" className="h-9 rounded-lg bg-fg px-3.5 text-sm font-medium text-bg hover:opacity-90">{submitLabel}</button>
             </div>
           </motion.form>

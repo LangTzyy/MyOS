@@ -1,5 +1,6 @@
-import { Link, useLocation } from "react-router-dom";
-import { Bell, Menu, Search, Sparkles } from "lucide-react";
+import { useLocation } from "react-router-dom";
+import { Bell, Menu, Search } from "lucide-react";
+import { APP_NAME } from "../../config/app";
 
 const crumbsOf = (p: string) => {
   const s = p.split("/").filter(Boolean);
@@ -14,7 +15,7 @@ export default function Topbar({ onMenu }: { onMenu: () => void }) {
     <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-bg/80 px-4 backdrop-blur md:px-6">
       <button
         onClick={onMenu}
-        aria-label="Open menu"
+        aria-label="Buka menu"
         className="rounded-md p-2 text-sub hover:bg-elevated md:hidden"
       >
         <Menu size={18} />
@@ -23,7 +24,7 @@ export default function Topbar({ onMenu }: { onMenu: () => void }) {
         aria-label="Breadcrumb"
         className="hidden text-sm text-muted sm:block"
       >
-        <span>MYOS</span>
+        <span>{APP_NAME}</span>
         {crumbs.map((c, i) => (
           <span key={i}>
             {" "}
@@ -36,29 +37,22 @@ export default function Topbar({ onMenu }: { onMenu: () => void }) {
       </nav>
       <div className="ml-auto flex items-center gap-2">
         <button
-          aria-label="Search"
+          aria-label="Cari"
           className="flex h-9 items-center gap-2 rounded-lg border border-line bg-surface px-3 text-sm text-muted transition-colors hover:border-muted/50 sm:w-60"
         >
           <Search size={15} />
-          <span className="hidden flex-1 text-left sm:block">Search…</span>
+          <span className="hidden flex-1 text-left sm:block">Cari…</span>
           <kbd className="hidden rounded border border-line px-1.5 text-[10px] sm:block">
             ⌘K
           </kbd>
         </button>
         <button
-          aria-label="Notifications"
+          aria-label="Notifikasi"
           className="relative rounded-lg p-2 text-sub hover:bg-elevated hover:text-fg"
         >
           <Bell size={17} />
           <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-accent" />
         </button>
-        <Link
-          to="/assistant"
-          aria-label="Ask MYOS AI"
-          className="rounded-lg p-2 text-accent hover:bg-elevated"
-        >
-          <Sparkles size={17} />
-        </Link>
         <div className="grid h-8 w-8 place-items-center rounded-full bg-elevated text-xs font-medium">
           G
         </div>
