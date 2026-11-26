@@ -1,6 +1,8 @@
-# MYOS — My Operating System
+# MyFinance — Manajemen Keuangan Pribadi
 
-MYOS adalah aplikasi web personal productivity dashboard untuk mengelola tugas, proyek, tujuan, catatan, kalender, dan produktivitas. Aplikasi ini dibangun dengan React dan TypeScript menggunakan Vite.
+MyFinance adalah aplikasi web manajemen keuangan pribadi (*single-user*) berbahasa Indonesia untuk mencatat transaksi, mengelola dompet, memantau anggaran, target tabungan, dan laporan keuangan. Aplikasi ini dibangun dengan React dan TypeScript menggunakan Vite.
+
+> Nama aplikasi (`APP_NAME`) dan tagline (`APP_TAGLINE`) tersimpan terpusat di `src/config/app.ts` agar mudah diubah sewaktu-waktu.
 
 ## Teknologi
 
@@ -35,17 +37,20 @@ npm run preview  # Menjalankan preview build produksi
 ```text
 src/
 ├── components/
-│   ├── dashboard/   # Komponen khusus dashboard, termasuk grafik produktivitas
-│   ├── layout/      # Kerangka halaman, sidebar, topbar, dan logo
-│   └── ui/          # Komponen UI yang digunakan kembali
-├── data/            # Data contoh awal untuk task, project, goal, notes, dan lainnya
-├── lib/             # Helper umum
-├── pages/           # Halaman aplikasi
-├── routes/          # Konfigurasi navigasi
-├── store/           # State bersama dan penyimpanan localStorage
-├── types/           # Tipe data TypeScript
+│   ├── layout/      # Kerangka halaman (AppLayout), sidebar, topbar, dan logo
+│   └── ui/          # Komponen UI yang digunakan kembali (FormModal, PageHeader, Section)
+├── config/
+│   └── app.ts       # Konstanta branding aplikasi (APP_NAME, APP_TAGLINE)
+├── lib/
+│   ├── cn.ts        # Helper penggabungan class Tailwind
+│   └── money.ts     # Utilitas formatRupiah() dan parseRupiah()
+├── pages/           # Halaman aplikasi (Dashboard, Transaksi, Dompet, Anggaran, Target, Laporan, Pengaturan)
+├── routes/
+│   └── nav.ts       # Konfigurasi navigasi utama dan sekunder
+├── types/
+│   └── index.ts     # Tipe domain keuangan (Wallet, Category, Transaction, Budget, SavingsGoal)
 ├── App.tsx          # Definisi rute
-├── index.css        # Gaya global dan variabel tema
+├── index.css        # Gaya global dan variabel warna tema
 └── main.tsx         # Entry point React
 ```
 
@@ -53,37 +58,33 @@ src/
 
 | Rute | Halaman | Fungsi |
 | --- | --- | --- |
-| `/dashboard` | Dashboard | Ringkasan task, proyek, deadline, dan grafik |
-| `/tasks` | Tasks | Melihat, mencari, memfilter, dan membuat task |
-| `/tasks/:id` | Task detail | Melihat detail task |
-| `/projects` | Projects | Melihat dan membuat proyek |
-| `/projects/:id` | Project detail | Melihat detail proyek dan task terkait |
-| `/goals` | Goals | Melihat tujuan dan milestone, serta membuat goal |
-| `/notes` | Notes | Melihat, mencari, memfilter, dan membuat catatan |
-| `/knowledge` | Knowledge Base | Ringkasan dan daftar catatan terbaru |
-| `/calendar` | Calendar | Kalender dengan event contoh |
-| `/assistant` | MYOS AI | Antarmuka chat demo |
-| `/analytics` | Analytics | Ringkasan dan grafik produktivitas |
-| `/settings` | Settings | Preferensi tampilan dan pengaturan demo |
+| `/dashboard` | Dashboard | Ringkasan kondisi keuangan pribadi |
+| `/transaksi` | Transaksi | Pencatatan pemasukan, pengeluaran, dan transfer antar dompet |
+| `/dompet` | Dompet | Pengelolaan akun kas, rekening bank, dan e-wallet |
+| `/anggaran` | Anggaran | Pengaturan batas pengeluaran bulanan per kategori |
+| `/target` | Target | Pemantauan progres tabungan dan tujuan finansial |
+| `/laporan` | Laporan | Analisis arus kas dan ringkasan pengeluaran |
+| `/pengaturan` | Pengaturan | Preferensi tampilan (toggle tema Gelap / Terang) |
 
-Akses ke `/` akan diarahkan ke `/dashboard`.
+Akses ke `/` maupun rute lain yang tidak terdaftar akan diarahkan ke `/dashboard`.
 
-## Data dan penyimpanan
+## Model data dan konvensi
 
-Data awal aplikasi berada di `src/data/`. State untuk tasks, projects, goals, dan notes dikelola oleh `StoreProvider` di `src/store/StoreContext.tsx`. Perubahan pada data tersebut disimpan di browser menggunakan `localStorage` dengan key `myos:data:v1`.
+Tipe domain didefinisikan di `src/types/index.ts` (`Wallet`, `Category`, `Transaction`, `Budget`, dan `SavingsGoal`):
 
-Data ini bersifat lokal pada browser yang digunakan. Saat ini belum ada backend atau sinkronisasi antarperangkat.
+- **Nominal Rupiah**: Semua nilai uang bertipe integer rupiah (tanpa desimal). Pemformatan dan parsing disediakan di `src/lib/money.ts` (`formatRupiah` memakai `Intl.NumberFormat("id-ID", currency: "IDR")` dan `parseRupiah`).
+- **Saldo Dompet**: `Wallet` hanya menyimpan `initialBalance`. Saldo terkini dihitung dari `initialBalance` ditambah transaksi terkait, bukan disimpan sebagai field terpisah.
+- **Format Tanggal**: Field tanggal kalender (seperti `Transaction.date` dan `SavingsGoal.deadline`) menggunakan format `"YYYY-MM-DD"`, sedangkan `createdAt` dan `updatedAt` menggunakan timestamp ISO lengkap.
 
 ## Status implementasi
 
-Proyek ini masih berupa prototype front-end. Beberapa fitur dan data menggunakan contoh atau placeholder:
+Proyek ini masih dalam tahap fondasi awal:
 
-- MYOS AI memberikan respons demo dan belum terhubung ke API.
-- Kalender menggunakan event contoh dan menampilkan Oktober 2026.
-- Sebagian angka pada Analytics dan Knowledge Base masih statis.
-- Beberapa kontrol seperti pencarian topbar, notifikasi, serta aksi Edit/Delete task belum memiliki implementasi lengkap.
-- Pengaturan selain tema belum tersimpan sebagai preferensi persisten.
+- Halaman fitur (`Dashboard`, `Transaksi`, `Dompet`, `Anggaran`, `Target`, `Laporan`) masih berupa placeholder dengan `PageHeader` dan belum berisi logika bisnis.
+- Belum ada store/state transaksi maupun integrasi penyimpanan persisten atau backend (seperti Firebase).
+- Kontrol pencarian dan notifikasi di topbar masih bersifat placeholder UI.
+- Status buka/tutup sidebar tetap tersimpan secara lokal di `localStorage` (`myos:sidebar`).
 
 ## Tema
 
-Tema gelap merupakan tema awal. Pilihan tema terang mengubah class pada elemen `<html>` dan menggunakan variabel warna yang didefinisikan di `src/index.css`.
+Tema gelap (`dark`) merupakan tema awal dengan warna aksen hijau zamrud yang didefinisikan pada `src/index.css` (`--accent` untuk `:root` dan `:root.light`). Pengguna dapat beralih antara mode **Gelap** dan **Terang** melalui halaman **Pengaturan** pada bagian **Tampilan** (mengubah class pada elemen `<html>`).
