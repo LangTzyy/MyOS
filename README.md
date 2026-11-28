@@ -41,7 +41,7 @@ npm run preview  # Menjalankan preview build produksi
 ```text
 src/
 ├── components/
-│   ├── layout/        # Kerangka halaman (AppLayout), sidebar, topbar, dan logo
+│   ├── layout/        # Kerangka halaman, sidebar, topbar (breadcrumb dan akun), dan logo
 │   ├── settings/      # Pengelolaan kategori transaksi (CategoryManager)
 │   ├── transactions/  # Modal tambah/ubah transaksi (TransactionModal)
 │   └── ui/            # Komponen UI yang digunakan kembali (FormModal, ConfirmDialog, PageHeader, Section)

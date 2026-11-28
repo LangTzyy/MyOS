@@ -1,5 +1,5 @@
 import { useLocation } from "react-router-dom";
-import { Bell, Menu, Search } from "lucide-react";
+import { Menu } from "lucide-react";
 import { APP_NAME } from "../../config/app";
 import { useAuth } from "../../auth/AuthContext";
 
@@ -19,11 +19,11 @@ export default function Topbar({ onMenu }: { onMenu: () => void }) {
       <button
         onClick={onMenu}
         aria-label="Buka menu"
-        className="rounded-md p-2 text-sub hover:bg-elevated md:hidden"
+        className="grid h-11 w-11 shrink-0 place-items-center rounded-md text-sub hover:bg-elevated md:hidden"
       >
         <Menu size={18} />
       </button>
-      <span className="truncate text-sm font-medium sm:hidden">
+      <span className="min-w-0 truncate text-sm font-medium sm:hidden">
         {crumbs[crumbs.length - 1]}
       </span>
       <nav
@@ -41,24 +41,7 @@ export default function Topbar({ onMenu }: { onMenu: () => void }) {
           </span>
         ))}
       </nav>
-      <div className="ml-auto flex items-center gap-2">
-        <button
-          aria-label="Cari"
-          className="flex h-9 items-center gap-2 rounded-lg border border-line bg-surface px-3 text-sm text-muted transition-colors hover:border-muted/50 sm:w-60"
-        >
-          <Search size={15} />
-          <span className="hidden flex-1 text-left sm:block">Cari…</span>
-          <kbd className="hidden rounded border border-line px-1.5 text-[10px] sm:block">
-            ⌘K
-          </kbd>
-        </button>
-        <button
-          aria-label="Notifikasi"
-          className="relative rounded-lg p-2 text-sub hover:bg-elevated hover:text-fg"
-        >
-          <Bell size={17} />
-          <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-accent" />
-        </button>
+      <div className="ml-auto flex shrink-0 items-center">
         <div className="grid h-8 w-8 place-items-center rounded-full bg-elevated text-xs font-medium">
           {userLabel.charAt(0).toUpperCase()}
         </div>

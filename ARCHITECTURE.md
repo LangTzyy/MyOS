@@ -83,7 +83,7 @@ Prinsip utama:
 | `src/lib/icons.tsx` | Peta ikon Lucide (`ICON_MAP`), opsi pilihan ikon/warna, dan komponen `<DynamicIcon />` |
 | `src/components/layout/AppLayout.tsx` | Shell responsif (sidebar collapsible desktop, drawer mobile, sticky topbar, transisi halaman) |
 | `src/components/layout/Sidebar.tsx` | Navigasi kiri, logo, footer profil, tombol collapse/expand |
-| `src/components/layout/Topbar.tsx` | Tombol menu mobile, breadcrumb dinamis, tombol cari/notifikasi (UI placeholder) |
+| `src/components/layout/Topbar.tsx` | Tombol menu mobile, breadcrumb dinamis, dan area akun |
 | `src/components/layout/Logo.tsx` | SVG monogram `M` + teks `APP_NAME` dan `APP_TAGLINE` |
 | `src/components/ui/PageHeader.tsx` | Header halaman seragam (judul, subjudul, tombol aksi opsional) |
 | `src/components/ui/Section.tsx` | Kontainer kartu section dengan judul dan slot aksi opsional |
@@ -197,6 +197,5 @@ setiap subkoleksi dan membersihkan ketiganya melalui fungsi unsubscribe.
 3. Gunakan `PageHeader`, `Section`, `FormModal`, dan `ConfirmDialog` agar konsisten.
 
 ### Catatan Teknis Saat Ini
-- **Topbar Search & Notifications**: Tombol pencarian (`⌘K`) dan ikon lonceng notifikasi di `src/components/layout/Topbar.tsx` saat ini masih berupa UI statis (belum terhubung ke command palette atau daftar notifikasi).
 - **Ukuran Bundle Produksi**: Build saat migrasi menghasilkan JS utama sekitar 1.56 MB (420 kB gzip), termasuk Firebase, Recharts, dan Framer Motion. Jika perlu, halaman laporan dapat di-*lazy load* atau vendor dipisahkan dengan `manualChunks` di `vite.config.ts`.
 - **Migrasi Data Lokal**: Impor memakai ID dokumen dari data `myfinance:data`, sehingga operasi impor ulang memperbarui dokumen yang sama dan tidak menduplikasi data.

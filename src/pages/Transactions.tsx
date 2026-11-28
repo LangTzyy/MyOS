@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowDownLeft,
   ArrowLeftRight,
-  ArrowUpRight,
+  ChevronDown,
+  ChevronUp,
+  Filter,
   Pencil,
   RotateCcw,
   Search,
@@ -49,10 +50,13 @@ export default function Transactions() {
   const [typeFilter, setTypeFilter] = useState<string>("ALL");
   const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
   const [query, setQuery] = useState<string>("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Transaction | null>(null);
   const [deleting, setDeleting] = useState<Transaction | null>(null);
+  const modalTriggerRef = useRef<HTMLElement | null>(null);
+  const deleteTriggerRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     const paramWallet = searchParams.get("dompet");
@@ -148,12 +152,17 @@ export default function Transactions() {
     }
   };
 
-  const openCreate = () => {
+  const openCreate = (event: React.MouseEvent<HTMLButtonElement>) => {
+    modalTriggerRef.current = event.currentTarget;
     setEditing(null);
     setModalOpen(true);
   };
 
-  const openEdit = (tx: Transaction) => {
+  const openEdit = (
+    tx: Transaction,
+    event: React.MouseEvent<HTMLButtonElement>,
+  ) => {
+    modalTriggerRef.current = event.currentTarget;
     setEditing(tx);
     setModalOpen(true);
   };
@@ -194,20 +203,20 @@ export default function Transactions() {
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="rounded-xl border border-line bg-surface p-4">
           <div className="text-xs text-muted">Total Pemasukan</div>
-          <div className="mt-1.5 text-lg font-semibold tabular-nums text-accent">
+          <div className="mt-1.5 truncate whitespace-nowrap text-[clamp(0.9rem,4vw,1.125rem)] font-semibold tabular-nums text-accent">
             {formatRupiah(summary.income)}
           </div>
         </div>
         <div className="rounded-xl border border-line bg-surface p-4">
           <div className="text-xs text-muted">Total Pengeluaran</div>
-          <div className="mt-1.5 text-lg font-semibold tabular-nums text-red-500">
+          <div className="mt-1.5 truncate whitespace-nowrap text-[clamp(0.9rem,4vw,1.125rem)] font-semibold tabular-nums text-red-500">
             {formatRupiah(summary.expense)}
           </div>
         </div>
         <div className="rounded-xl border border-line bg-surface p-4">
           <div className="text-xs text-muted">Selisih Bersih</div>
           <div
-            className={`mt-1.5 text-lg font-semibold tabular-nums ${
+            className={`mt-1.5 truncate whitespace-nowrap text-[clamp(0.9rem,4vw,1.125rem)] font-semibold tabular-nums ${
               summary.net < 0 ? "text-red-500" : ""
             }`}
           >
@@ -216,8 +225,33 @@ export default function Transactions() {
         </div>
       </div>
 
-      <div className="rounded-xl border border-line bg-surface p-4">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="rounded-xl border border-line bg-surface p-3 sm:p-4">
+        <button
+          type="button"
+          onClick={() => setFiltersOpen((open) => !open)}
+          aria-expanded={filtersOpen}
+          aria-controls="transaction-filters"
+          className="flex h-11 w-full items-center justify-between rounded-lg px-2 text-sm font-medium text-fg hover:bg-elevated md:hidden"
+        >
+          <span className="inline-flex items-center gap-2">
+            <Filter size={16} aria-hidden="true" />
+            Filter
+            {hasActiveFilters && (
+              <span className="rounded-full bg-accent/15 px-2 py-0.5 text-xs text-accent">
+                Aktif
+              </span>
+            )}
+          </span>
+          {filtersOpen ? (
+            <ChevronUp size={16} aria-hidden="true" />
+          ) : (
+            <ChevronDown size={16} aria-hidden="true" />
+          )}
+        </button>
+        <div
+          id="transaction-filters"
+          className={`gap-3 ${filtersOpen ? "grid" : "hidden"} md:grid md:grid-cols-2 lg:grid-cols-6`}
+        >
           <label className="relative flex items-center lg:col-span-2">
             <Search size={15} className="absolute left-3 text-muted" />
             <input
@@ -226,14 +260,14 @@ export default function Transactions() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Cari deskripsi, kategori, atau dompet…"
               aria-label="Cari transaksi"
-              className="h-9 w-full rounded-lg border border-line bg-bg pl-9 pr-3 text-sm outline-none placeholder:text-muted focus:border-accent"
+              className="h-11 w-full rounded-lg border border-line bg-bg pl-9 pr-3 text-base outline-none placeholder:text-muted focus:border-accent sm:text-sm"
             />
           </label>
           <select
             aria-label="Filter bulan"
             value={period}
             onChange={(e) => setPeriod(e.target.value)}
-            className="h-9 rounded-lg border border-line bg-bg px-3 text-sm outline-none focus:border-accent"
+            className="h-11 min-w-0 rounded-lg border border-line bg-bg px-3 text-base outline-none focus:border-accent sm:text-sm"
           >
             <option value="ALL">Semua Bulan</option>
             {periods.map((p) => (
@@ -246,7 +280,7 @@ export default function Transactions() {
             aria-label="Filter dompet"
             value={walletFilter}
             onChange={(e) => handleWalletFilterChange(e.target.value)}
-            className="h-9 rounded-lg border border-line bg-bg px-3 text-sm outline-none focus:border-accent"
+            className="h-11 min-w-0 rounded-lg border border-line bg-bg px-3 text-base outline-none focus:border-accent sm:text-sm"
           >
             <option value="ALL">Semua Dompet</option>
             {wallets.map((w) => (
@@ -255,12 +289,12 @@ export default function Transactions() {
               </option>
             ))}
           </select>
-          <div className="flex gap-2">
+          <div className="flex gap-2 lg:col-span-2">
             <select
               aria-label="Filter tipe"
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value)}
-              className="h-9 min-w-0 flex-1 rounded-lg border border-line bg-bg px-3 text-sm outline-none focus:border-accent"
+              className="h-11 min-w-0 flex-1 rounded-lg border border-line bg-bg px-3 text-base outline-none focus:border-accent sm:text-sm"
             >
               <option value="ALL">Semua Tipe</option>
               <option value="income">Pemasukan</option>
@@ -271,7 +305,7 @@ export default function Transactions() {
               aria-label="Filter kategori"
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
-              className="h-9 min-w-0 flex-1 rounded-lg border border-line bg-bg px-3 text-sm outline-none focus:border-accent"
+              className="h-11 min-w-0 flex-1 rounded-lg border border-line bg-bg px-3 text-base outline-none focus:border-accent sm:text-sm"
             >
               <option value="ALL">Semua Kategori</option>
               {categories.map((c) => (
@@ -288,7 +322,7 @@ export default function Transactions() {
             <button
               type="button"
               onClick={resetFilters}
-              className="flex items-center gap-1 text-accent hover:underline"
+              className="flex min-h-11 items-center gap-1 text-accent hover:underline"
             >
               <RotateCcw size={12} />
               Reset filter
@@ -316,7 +350,7 @@ export default function Transactions() {
             <button
               type="button"
               onClick={resetFilters}
-              className="mt-4 h-9 rounded-lg border border-line px-4 text-sm hover:bg-elevated"
+              className="mt-4 h-11 rounded-lg border border-line px-4 text-sm hover:bg-elevated"
             >
               Reset Filter
             </button>
@@ -325,7 +359,7 @@ export default function Transactions() {
               <button
                 type="button"
                 onClick={openCreate}
-                className="mt-4 h-9 rounded-lg bg-fg px-4 text-sm font-medium text-bg hover:opacity-90"
+                className="mt-4 h-11 rounded-lg bg-fg px-4 text-sm font-medium text-bg hover:opacity-90"
               >
                 + Tambah Transaksi
               </button>
@@ -422,17 +456,20 @@ export default function Transactions() {
                         <div className="inline-flex items-center gap-1">
                           <button
                             type="button"
-                            onClick={() => openEdit(tx)}
+                            onClick={(event) => openEdit(tx, event)}
                             aria-label="Ubah transaksi"
-                            className="rounded-md p-1.5 text-muted hover:bg-elevated hover:text-fg"
+                            className="grid h-11 w-11 place-items-center rounded-md text-muted hover:bg-elevated hover:text-fg"
                           >
                             <Pencil size={14} />
                           </button>
                           <button
                             type="button"
-                            onClick={() => setDeleting(tx)}
+                            onClick={(event) => {
+                              deleteTriggerRef.current = event.currentTarget;
+                              setDeleting(tx);
+                            }}
                             aria-label="Hapus transaksi"
-                            className="rounded-md p-1.5 text-muted hover:bg-elevated hover:text-red-500"
+                            className="grid h-11 w-11 place-items-center rounded-md text-muted hover:bg-elevated hover:text-red-500"
                           >
                             <Trash2 size={14} />
                           </button>
@@ -456,33 +493,31 @@ export default function Transactions() {
                 : undefined;
 
               return (
-                <li key={tx.id} className="p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex min-w-0 items-start gap-3">
-                      <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-elevated">
-                        {tx.type === "income" ? (
-                          <ArrowDownLeft size={15} className="text-accent" />
-                        ) : tx.type === "expense" ? (
-                          <ArrowUpRight size={15} className="text-red-500" />
-                        ) : (
-                          <ArrowLeftRight size={15} className="text-sub" />
-                        )}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="truncate text-sm font-medium">
-                          {tx.note || cat?.name || TYPE_LABEL[tx.type]}
-                        </div>
-                        <div className="mt-0.5 text-xs text-muted">
-                          {formatDisplayDate(tx.date)} ·{" "}
-                          {tx.type === "transfer"
-                            ? `${wallet?.name ?? "—"} → ${toWallet?.name ?? "—"}`
-                            : `${cat?.name ?? TYPE_LABEL[tx.type]} · ${wallet?.name ?? "—"}`}
-                        </div>
+                <li key={tx.id} className="p-3.5 sm:p-4">
+                  <div className="flex min-w-0 items-center justify-between gap-2">
+                    <span className="shrink-0 whitespace-nowrap text-xs text-sub tabular-nums">
+                      {formatDisplayDate(tx.date)}
+                    </span>
+                    <span className="min-w-0 truncate rounded-md bg-elevated px-2 py-1 text-xs text-sub">
+                      {tx.type === "transfer"
+                        ? "Transfer"
+                        : cat?.name ?? TYPE_LABEL[tx.type]}
+                    </span>
+                  </div>
+                  <div className="mt-2 flex min-w-0 items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-medium">
+                        {tx.note || cat?.name || TYPE_LABEL[tx.type]}
+                      </div>
+                      <div className="mt-0.5 truncate text-xs text-muted">
+                        {tx.type === "transfer"
+                          ? `${wallet?.name ?? "—"} → ${toWallet?.name ?? "—"}`
+                          : wallet?.name ?? "—"}
                       </div>
                     </div>
-                    <div className="shrink-0 text-right">
+                    <div className="max-w-[52%] shrink-0 text-right">
                       <div
-                        className={`text-sm font-medium tabular-nums ${
+                        className={`truncate whitespace-nowrap text-[clamp(0.75rem,4vw,0.875rem)] font-medium tabular-nums ${
                           tx.type === "income"
                             ? "text-accent"
                             : tx.type === "expense"
@@ -500,17 +535,20 @@ export default function Transactions() {
                       <div className="mt-1 flex justify-end gap-1">
                         <button
                           type="button"
-                          onClick={() => openEdit(tx)}
+                          onClick={(event) => openEdit(tx, event)}
                           aria-label="Ubah transaksi"
-                          className="rounded p-1 text-muted hover:bg-elevated hover:text-fg"
+                          className="grid h-11 w-11 place-items-center rounded-md text-muted hover:bg-elevated hover:text-fg"
                         >
                           <Pencil size={13} />
                         </button>
                         <button
                           type="button"
-                          onClick={() => setDeleting(tx)}
+                          onClick={(event) => {
+                            deleteTriggerRef.current = event.currentTarget;
+                            setDeleting(tx);
+                          }}
                           aria-label="Hapus transaksi"
-                          className="rounded p-1 text-muted hover:bg-elevated hover:text-red-500"
+                          className="grid h-11 w-11 place-items-center rounded-md text-muted hover:bg-elevated hover:text-red-500"
                         >
                           <Trash2 size={13} />
                         </button>
@@ -529,11 +567,13 @@ export default function Transactions() {
         onClose={() => setModalOpen(false)}
         editing={editing}
         defaultWalletId={walletFilter !== "ALL" ? walletFilter : undefined}
+        returnFocusRef={modalTriggerRef}
       />
 
       <ConfirmDialog
         open={Boolean(deleting)}
         onClose={() => setDeleting(null)}
+        returnFocusRef={deleteTriggerRef}
         title="Hapus Transaksi"
         description={
           deleting
