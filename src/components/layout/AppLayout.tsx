@@ -3,15 +3,19 @@ import { Outlet, useLocation } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
+import { useAuth } from "../../auth/AuthContext";
+import { useTransactions } from "../../store/TransactionContext";
 
 export default function AppLayout() {
   const [collapsed, setCollapsed] = useState(
-    () => localStorage.getItem("myos:sidebar") === "1",
+    () => localStorage.getItem("myfinance:sidebar") === "1",
   );
   const [drawer, setDrawer] = useState(false);
   const { pathname } = useLocation();
+  const { error: authError } = useAuth();
+  const { loading, error } = useTransactions();
   useEffect(() => {
-    localStorage.setItem("myos:sidebar", collapsed ? "1" : "0");
+    localStorage.setItem("myfinance:sidebar", collapsed ? "1" : "0");
   }, [collapsed]);
   useEffect(() => {
     setDrawer(false);
@@ -62,14 +66,30 @@ export default function AppLayout() {
       <div className="flex min-w-0 flex-1 flex-col overflow-y-auto">
         <Topbar onMenu={() => setDrawer(true)} />
         <main className="mx-auto w-full max-w-6xl flex-1 px-3.5 py-5 sm:px-6 md:px-8 md:py-8">
-          <motion.div
-            key={pathname}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.18 }}
-          >
-            <Outlet />
-          </motion.div>
+          {(authError || error) && (
+            <div
+              role="alert"
+              className="mb-5 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-400"
+            >
+              {error ?? authError}
+            </div>
+          )}
+          {loading ? (
+            <div role="status" aria-label="Memuat data" className="space-y-4">
+              <div className="h-8 w-48 animate-pulse rounded-lg bg-elevated" />
+              <div className="h-40 animate-pulse rounded-xl bg-elevated" />
+              <div className="h-40 animate-pulse rounded-xl bg-elevated" />
+            </div>
+          ) : (
+            <motion.div
+              key={pathname}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.18 }}
+            >
+              <Outlet />
+            </motion.div>
+          )}
         </main>
       </div>
     </div>

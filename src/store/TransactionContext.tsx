@@ -1,25 +1,39 @@
-import { createContext, useContext, useEffect, useReducer } from "react";
-import { createSeedData, type TransactionState } from "../data/seed";
+import { createContext, useContext, useEffect, useState } from "react";
 import {
-  computeTotalBalance,
-  computeWalletBalance,
-  isCategoryUsed,
-  isWalletUsed,
-} from "../lib/finance";
+  collection,
+  deleteDoc,
+  doc,
+  getDocs,
+  onSnapshot,
+  setDoc,
+  writeBatch,
+  type CollectionReference,
+  type DocumentData,
+} from "firebase/firestore";
+import { useAuth } from "../auth/AuthContext";
+import { computeTotalBalance, computeWalletBalance, isCategoryUsed, isWalletUsed } from "../lib/finance";
+import { db } from "../lib/firebase";
 import type { Category, Transaction, Wallet } from "../types";
 
 export const STORAGE_KEY = "myfinance:data";
+
+export interface TransactionState {
+  wallets: Wallet[];
+  categories: Category[];
+  transactions: Transaction[];
+}
 
 export type NewWalletInput = Omit<Wallet, "id" | "createdAt" | "updatedAt">;
 export type UpdateWalletInput = Partial<
   Omit<Wallet, "id" | "createdAt" | "updatedAt">
 >;
-
-export type NewCategoryInput = Omit<Category, "id" | "createdAt" | "updatedAt">;
+export type NewCategoryInput = Omit<
+  Category,
+  "id" | "createdAt" | "updatedAt"
+>;
 export type UpdateCategoryInput = Partial<
   Omit<Category, "id" | "createdAt" | "updatedAt">
 >;
-
 export type NewTransactionInput = Omit<
   Transaction,
   "id" | "createdAt" | "updatedAt"
@@ -33,163 +47,139 @@ export interface ActionResult {
   error?: string;
 }
 
-type Action =
-  | { type: "ADD_WALLET"; payload: Wallet }
-  | {
-      type: "UPDATE_WALLET";
-      id: string;
-      payload: UpdateWalletInput;
-      now: string;
-    }
-  | { type: "DELETE_WALLET"; id: string }
-  | { type: "ADD_CATEGORY"; payload: Category }
-  | {
-      type: "UPDATE_CATEGORY";
-      id: string;
-      payload: UpdateCategoryInput;
-      now: string;
-    }
-  | { type: "DELETE_CATEGORY"; id: string }
-  | { type: "ADD_TRANSACTION"; payload: Transaction }
-  | {
-      type: "UPDATE_TRANSACTION";
-      id: string;
-      payload: UpdateTransactionInput;
-      now: string;
-    }
-  | { type: "DELETE_TRANSACTION"; id: string }
-  | { type: "SET_STATE"; payload: TransactionState };
-
-function reducer(
-  state: TransactionState,
-  action: Action,
-): TransactionState {
-  switch (action.type) {
-    case "ADD_WALLET":
-      return { ...state, wallets: [...state.wallets, action.payload] };
-    case "UPDATE_WALLET":
-      return {
-        ...state,
-        wallets: state.wallets.map((w) =>
-          w.id === action.id
-            ? { ...w, ...action.payload, updatedAt: action.now }
-            : w,
-        ),
-      };
-    case "DELETE_WALLET":
-      return {
-        ...state,
-        wallets: state.wallets.filter((w) => w.id !== action.id),
-      };
-
-    case "ADD_CATEGORY":
-      return { ...state, categories: [...state.categories, action.payload] };
-    case "UPDATE_CATEGORY":
-      return {
-        ...state,
-        categories: state.categories.map((c) =>
-          c.id === action.id
-            ? { ...c, ...action.payload, updatedAt: action.now }
-            : c,
-        ),
-      };
-    case "DELETE_CATEGORY":
-      return {
-        ...state,
-        categories: state.categories.filter((c) => c.id !== action.id),
-      };
-
-    case "ADD_TRANSACTION":
-      return {
-        ...state,
-        transactions: [action.payload, ...state.transactions],
-      };
-    case "UPDATE_TRANSACTION":
-      return {
-        ...state,
-        transactions: state.transactions.map((t) =>
-          t.id === action.id
-            ? { ...t, ...action.payload, updatedAt: action.now }
-            : t,
-        ),
-      };
-    case "DELETE_TRANSACTION":
-      return {
-        ...state,
-        transactions: state.transactions.filter((t) => t.id !== action.id),
-      };
-
-    case "SET_STATE":
-      return action.payload;
-  }
+export interface ImportCounts {
+  wallets: number;
+  categories: number;
+  transactions: number;
 }
 
-function isValidWalletRecord(item: unknown): item is Wallet {
-  if (typeof item !== "object" || item === null) return false;
-  const w = item as Record<string, unknown>;
+export interface ImportResult extends ActionResult {
+  imported?: ImportCounts;
+}
+
+type CollectionName = keyof TransactionState;
+
+const EMPTY_STATE: TransactionState = {
+  wallets: [],
+  categories: [],
+  transactions: [],
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isValidWallet(item: unknown): item is Wallet {
+  if (!isRecord(item)) return false;
   return (
-    typeof w.id === "string" &&
-    typeof w.name === "string" &&
-    (w.type === "tunai" || w.type === "rekening") &&
-    typeof w.initialBalance === "number"
+    typeof item.id === "string" &&
+    typeof item.name === "string" &&
+    (item.type === "tunai" || item.type === "rekening") &&
+    typeof item.initialBalance === "number" &&
+    typeof item.createdAt === "string" &&
+    typeof item.updatedAt === "string"
   );
 }
 
-function isValidTransactionRecord(item: unknown): item is Transaction {
-  if (typeof item !== "object" || item === null) return false;
-  const tx = item as Record<string, unknown>;
+function isValidCategory(item: unknown): item is Category {
+  if (!isRecord(item)) return false;
   return (
-    typeof tx.id === "string" &&
-    (tx.type === "income" || tx.type === "expense" || tx.type === "transfer") &&
-    typeof tx.amount === "number" &&
-    typeof tx.date === "string" &&
-    typeof tx.walletId === "string"
+    typeof item.id === "string" &&
+    typeof item.name === "string" &&
+    (item.type === "income" || item.type === "expense") &&
+    typeof item.createdAt === "string" &&
+    typeof item.updatedAt === "string"
+  );
+}
+
+function isValidTransaction(item: unknown): item is Transaction {
+  if (!isRecord(item)) return false;
+  return (
+    typeof item.id === "string" &&
+    (item.type === "income" ||
+      item.type === "expense" ||
+      item.type === "transfer") &&
+    typeof item.amount === "number" &&
+    typeof item.date === "string" &&
+    typeof item.walletId === "string" &&
+    typeof item.createdAt === "string" &&
+    typeof item.updatedAt === "string"
   );
 }
 
 function isTransactionState(value: unknown): value is TransactionState {
-  if (typeof value !== "object" || value === null) return false;
-  const candidate = value as Record<string, unknown>;
+  if (!isRecord(value)) return false;
   return (
-    Array.isArray(candidate.wallets) &&
-    Array.isArray(candidate.categories) &&
-    Array.isArray(candidate.transactions) &&
-    candidate.wallets.every(isValidWalletRecord) &&
-    candidate.transactions.every(isValidTransactionRecord)
+    Array.isArray(value.wallets) &&
+    value.wallets.every(isValidWallet) &&
+    Array.isArray(value.categories) &&
+    value.categories.every(isValidCategory) &&
+    Array.isArray(value.transactions) &&
+    value.transactions.every(isValidTransaction)
   );
 }
 
-function loadInitialState(): TransactionState {
+function readLocalTransactionState(): TransactionState | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed: unknown = JSON.parse(raw);
-      if (isTransactionState(parsed)) return parsed;
-    }
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    return isTransactionState(parsed) ? parsed : null;
   } catch {
-    // Gunakan seed bila localStorage kosong, rusak, atau berformat lama
+    return null;
   }
-  return createSeedData();
 }
 
-export interface TransactionContextValue extends TransactionState {
-  addWallet: (input: NewWalletInput) => Wallet;
-  updateWallet: (id: string, input: UpdateWalletInput) => void;
-  deleteWallet: (id: string) => ActionResult;
+function getFirestoreErrorMessage(error: unknown): string {
+  if (
+    isRecord(error) &&
+    typeof error.code === "string" &&
+    (error.code === "permission-denied" ||
+      error.code.endsWith("/permission-denied"))
+  ) {
+    return "Akses ditolak, periksa security rules Firestore";
+  }
+  return error instanceof Error
+    ? error.message
+    : "Terjadi kesalahan saat mengakses Firestore.";
+}
 
-  addCategory: (input: NewCategoryInput) => Category;
-  updateCategory: (id: string, input: UpdateCategoryInput) => void;
-  deleteCategory: (id: string) => ActionResult;
+async function performAction(
+  action: () => Promise<void>,
+): Promise<ActionResult> {
+  try {
+    await action();
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error: getFirestoreErrorMessage(error) };
+  }
+}
 
-  addTransaction: (input: NewTransactionInput) => Transaction;
-  updateTransaction: (id: string, input: UpdateTransactionInput) => void;
-  deleteTransaction: (id: string) => void;
-
+interface TransactionContextValue extends TransactionState {
+  loading: boolean;
+  error: string | null;
+  addWallet: (input: NewWalletInput) => Promise<ActionResult>;
+  updateWallet: (
+    id: string,
+    input: UpdateWalletInput,
+  ) => Promise<ActionResult>;
+  deleteWallet: (id: string) => Promise<ActionResult>;
+  addCategory: (input: NewCategoryInput) => Promise<ActionResult>;
+  updateCategory: (
+    id: string,
+    input: UpdateCategoryInput,
+  ) => Promise<ActionResult>;
+  deleteCategory: (id: string) => Promise<ActionResult>;
+  addTransaction: (input: NewTransactionInput) => Promise<ActionResult>;
+  updateTransaction: (
+    id: string,
+    input: UpdateTransactionInput,
+  ) => Promise<ActionResult>;
+  deleteTransaction: (id: string) => Promise<ActionResult>;
   getWalletBalance: (walletId: string) => number;
   getTotalBalance: () => number;
-
-  resetToSeed: () => void;
-  clearAll: () => void;
+  importLocalData: () => Promise<ImportResult>;
+  clearAll: () => Promise<ActionResult>;
 }
 
 const TransactionContext = createContext<TransactionContextValue | null>(null);
@@ -199,121 +189,305 @@ export function TransactionProvider({
 }: {
   children: React.ReactNode;
 }) {
-  const [state, dispatch] = useReducer(reducer, undefined, loadInitialState);
+  const { user } = useAuth();
+  const uid = user?.uid;
+  const [state, setState] = useState<TransactionState>(EMPTY_STATE);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // Abaikan error penyimpanan lokal
+    if (!uid) {
+      setState(EMPTY_STATE);
+      return () => {};
     }
-  }, [state]);
+
+    setState(EMPTY_STATE);
+    setLoading(true);
+    setError(null);
+    const firstSnapshots = new Set<CollectionName>();
+    const markFirstSnapshot = (name: CollectionName) => {
+      firstSnapshots.add(name);
+      if (firstSnapshots.size === 3) setLoading(false);
+    };
+
+    const walletsRef = collection(db, "users", uid, "wallets");
+    const categoriesRef = collection(db, "users", uid, "categories");
+    const transactionsRef = collection(db, "users", uid, "transactions");
+
+    const unsubscribeWallets = onSnapshot(
+      walletsRef,
+      (snapshot) => {
+        setState((current) => ({
+          ...current,
+          wallets: snapshot.docs.map(
+            (item) => ({ ...item.data(), id: item.id }) as Wallet,
+          ),
+        }));
+        markFirstSnapshot("wallets");
+      },
+      (snapshotError) => setError(getFirestoreErrorMessage(snapshotError)),
+    );
+    const unsubscribeCategories = onSnapshot(
+      categoriesRef,
+      (snapshot) => {
+        setState((current) => ({
+          ...current,
+          categories: snapshot.docs.map(
+            (item) => ({ ...item.data(), id: item.id }) as Category,
+          ),
+        }));
+        markFirstSnapshot("categories");
+      },
+      (snapshotError) => setError(getFirestoreErrorMessage(snapshotError)),
+    );
+    const unsubscribeTransactions = onSnapshot(
+      transactionsRef,
+      (snapshot) => {
+        setState((current) => ({
+          ...current,
+          transactions: snapshot.docs.map(
+            (item) => ({ ...item.data(), id: item.id }) as Transaction,
+          ),
+        }));
+        markFirstSnapshot("transactions");
+      },
+      (snapshotError) => setError(getFirestoreErrorMessage(snapshotError)),
+    );
+
+    return () => {
+      unsubscribeWallets();
+      unsubscribeCategories();
+      unsubscribeTransactions();
+    };
+  }, [uid]);
+
+  const getCollection = (name: CollectionName) => {
+    if (!uid) throw new Error("Sesi pengguna tidak tersedia.");
+    return collection(db, "users", uid, name);
+  };
+
+  const addWallet = async (input: NewWalletInput): Promise<ActionResult> =>
+    performAction(async () => {
+      const now = new Date().toISOString();
+      const ref = doc(getCollection("wallets"));
+      const { color, icon, ...fields } = input;
+      const wallet: Wallet = {
+        ...fields,
+        ...(color === undefined ? {} : { color }),
+        ...(icon === undefined ? {} : { icon }),
+        id: ref.id,
+        createdAt: now,
+        updatedAt: now,
+      };
+      await setDoc(ref, wallet);
+    });
+
+  const updateWallet = async (
+    id: string,
+    input: UpdateWalletInput,
+  ): Promise<ActionResult> =>
+    performAction(async () => {
+      await setDoc(
+        doc(getCollection("wallets"), id),
+        { ...input, updatedAt: new Date().toISOString() },
+        { merge: true },
+      );
+    });
+
+  const deleteWallet = async (id: string): Promise<ActionResult> => {
+    if (isWalletUsed(id, state.transactions)) {
+      return {
+        ok: false,
+        error:
+          "Dompet tidak dapat dihapus karena masih memiliki transaksi terkait.",
+      };
+    }
+    return performAction(async () => {
+      await deleteDoc(doc(getCollection("wallets"), id));
+    });
+  };
+
+  const addCategory = async (
+    input: NewCategoryInput,
+  ): Promise<ActionResult> =>
+    performAction(async () => {
+      const now = new Date().toISOString();
+      const ref = doc(getCollection("categories"));
+      const { color, icon, ...fields } = input;
+      const category: Category = {
+        ...fields,
+        ...(color === undefined ? {} : { color }),
+        ...(icon === undefined ? {} : { icon }),
+        id: ref.id,
+        createdAt: now,
+        updatedAt: now,
+      };
+      await setDoc(ref, category);
+    });
+
+  const updateCategory = async (
+    id: string,
+    input: UpdateCategoryInput,
+  ): Promise<ActionResult> =>
+    performAction(async () => {
+      await setDoc(
+        doc(getCollection("categories"), id),
+        { ...input, updatedAt: new Date().toISOString() },
+        { merge: true },
+      );
+    });
+
+  const deleteCategory = async (id: string): Promise<ActionResult> => {
+    if (isCategoryUsed(id, state.transactions)) {
+      return {
+        ok: false,
+        error:
+          "Kategori tidak dapat dihapus karena masih dipakai oleh transaksi.",
+      };
+    }
+    return performAction(async () => {
+      await deleteDoc(doc(getCollection("categories"), id));
+    });
+  };
+
+  const addTransaction = async (
+    input: NewTransactionInput,
+  ): Promise<ActionResult> =>
+    performAction(async () => {
+      const now = new Date().toISOString();
+      const ref = doc(getCollection("transactions"));
+      const transaction: Transaction = {
+        id: ref.id,
+        type: input.type,
+        amount: input.amount,
+        date: input.date,
+        walletId: input.walletId,
+        ...(input.toWalletId === undefined
+          ? {}
+          : { toWalletId: input.toWalletId }),
+        ...(input.categoryId === undefined
+          ? {}
+          : { categoryId: input.categoryId }),
+        ...(input.note === undefined ? {} : { note: input.note }),
+        createdAt: now,
+        updatedAt: now,
+      };
+      await setDoc(ref, transaction);
+    });
+
+  const updateTransaction = async (
+    id: string,
+    input: UpdateTransactionInput,
+  ): Promise<ActionResult> => {
+    const current = state.transactions.find((item) => item.id === id);
+    if (!current) {
+      return { ok: false, error: "Transaksi tidak ditemukan." };
+    }
+
+    return performAction(async () => {
+      const updated: Transaction = {
+        ...current,
+        ...input,
+        updatedAt: new Date().toISOString(),
+      };
+      if (updated.type === "transfer") {
+        delete updated.categoryId;
+      } else {
+        delete updated.toWalletId;
+      }
+      if ("note" in input && input.note === undefined) {
+        delete updated.note;
+      }
+      await setDoc(doc(getCollection("transactions"), id), updated);
+    });
+  };
+
+  const deleteTransaction = async (id: string): Promise<ActionResult> =>
+    performAction(async () => {
+      await deleteDoc(doc(getCollection("transactions"), id));
+    });
+
+  const clearCollection = async (
+    collectionRef: CollectionReference<DocumentData>,
+  ) => {
+    const snapshot = await getDocs(collectionRef);
+    for (let start = 0; start < snapshot.docs.length; start += 500) {
+      const batch = writeBatch(db);
+      snapshot.docs.slice(start, start + 500).forEach((item) => {
+        batch.delete(item.ref);
+      });
+      await batch.commit();
+    }
+  };
+
+  const clearAll = async (): Promise<ActionResult> =>
+    performAction(async () => {
+      await clearCollection(getCollection("wallets"));
+      await clearCollection(getCollection("categories"));
+      await clearCollection(getCollection("transactions"));
+    });
+
+  const importLocalData = async (): Promise<ImportResult> => {
+    const localState = readLocalTransactionState();
+    if (!localState) {
+      return {
+        ok: false,
+        error: "Data lokal tidak ditemukan atau formatnya tidak valid.",
+      };
+    }
+
+    try {
+      const collections = [
+        ["wallets", localState.wallets],
+        ["categories", localState.categories],
+        ["transactions", localState.transactions],
+      ] as const;
+
+      for (const [collectionName, records] of collections) {
+        const collectionRef = getCollection(collectionName);
+        for (let start = 0; start < records.length; start += 500) {
+          const batch = writeBatch(db);
+          records.slice(start, start + 500).forEach((record) => {
+            batch.set(doc(collectionRef, record.id), record);
+          });
+          await batch.commit();
+        }
+      }
+
+      return {
+        ok: true,
+        imported: {
+          wallets: localState.wallets.length,
+          categories: localState.categories.length,
+          transactions: localState.transactions.length,
+        },
+      };
+    } catch (importError) {
+      return { ok: false, error: getFirestoreErrorMessage(importError) };
+    }
+  };
 
   const value: TransactionContextValue = {
     ...state,
-
-    addWallet: (input) => {
-      const now = new Date().toISOString();
-      const wallet: Wallet = {
-        ...input,
-        id: crypto.randomUUID(),
-        createdAt: now,
-        updatedAt: now,
-      };
-      dispatch({ type: "ADD_WALLET", payload: wallet });
-      return wallet;
-    },
-    updateWallet: (id, input) => {
-      dispatch({
-        type: "UPDATE_WALLET",
-        id,
-        payload: input,
-        now: new Date().toISOString(),
-      });
-    },
-    deleteWallet: (id) => {
-      if (isWalletUsed(id, state.transactions)) {
-        return {
-          ok: false,
-          error:
-            "Dompet tidak dapat dihapus karena masih memiliki transaksi terkait.",
-        };
-      }
-      dispatch({ type: "DELETE_WALLET", id });
-      return { ok: true };
-    },
-
-    addCategory: (input) => {
-      const now = new Date().toISOString();
-      const category: Category = {
-        ...input,
-        id: crypto.randomUUID(),
-        createdAt: now,
-        updatedAt: now,
-      };
-      dispatch({ type: "ADD_CATEGORY", payload: category });
-      return category;
-    },
-    updateCategory: (id, input) => {
-      dispatch({
-        type: "UPDATE_CATEGORY",
-        id,
-        payload: input,
-        now: new Date().toISOString(),
-      });
-    },
-    deleteCategory: (id) => {
-      if (isCategoryUsed(id, state.transactions)) {
-        return {
-          ok: false,
-          error:
-            "Kategori tidak dapat dihapus karena masih dipakai oleh transaksi.",
-        };
-      }
-      dispatch({ type: "DELETE_CATEGORY", id });
-      return { ok: true };
-    },
-
-    addTransaction: (input) => {
-      const now = new Date().toISOString();
-      const transaction: Transaction = {
-        ...input,
-        id: crypto.randomUUID(),
-        createdAt: now,
-        updatedAt: now,
-      };
-      dispatch({ type: "ADD_TRANSACTION", payload: transaction });
-      return transaction;
-    },
-    updateTransaction: (id, input) => {
-      dispatch({
-        type: "UPDATE_TRANSACTION",
-        id,
-        payload: input,
-        now: new Date().toISOString(),
-      });
-    },
-    deleteTransaction: (id) => {
-      dispatch({ type: "DELETE_TRANSACTION", id });
-    },
-
+    loading,
+    error,
+    addWallet,
+    updateWallet,
+    deleteWallet,
+    addCategory,
+    updateCategory,
+    deleteCategory,
+    addTransaction,
+    updateTransaction,
+    deleteTransaction,
     getWalletBalance: (walletId) => {
-      const wallet = state.wallets.find((w) => w.id === walletId);
-      if (!wallet) return 0;
-      return computeWalletBalance(wallet, state.transactions);
+      const wallet = state.wallets.find((item) => item.id === walletId);
+      return wallet ? computeWalletBalance(wallet, state.transactions) : 0;
     },
     getTotalBalance: () =>
       computeTotalBalance(state.wallets, state.transactions),
-
-    resetToSeed: () => {
-      dispatch({ type: "SET_STATE", payload: createSeedData() });
-    },
-    clearAll: () => {
-      dispatch({
-        type: "SET_STATE",
-        payload: { wallets: [], categories: [], transactions: [] },
-      });
-    },
+    importLocalData,
+    clearAll,
   };
 
   return (
@@ -324,11 +498,11 @@ export function TransactionProvider({
 }
 
 export function useTransactions(): TransactionContextValue {
-  const ctx = useContext(TransactionContext);
-  if (!ctx) {
+  const context = useContext(TransactionContext);
+  if (!context) {
     throw new Error(
       "useTransactions harus digunakan di dalam TransactionProvider",
     );
   }
-  return ctx;
+  return context;
 }

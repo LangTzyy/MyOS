@@ -20,7 +20,12 @@ interface Props {
   title: string;
   fields: Field[] | ((values: Record<string, string>) => Field[]);
   submitLabel: string;
-  onSubmit: (v: Record<string, string>) => void;
+  onSubmit: (
+    v: Record<string, string>,
+  ) =>
+    | void
+    | { ok: boolean; error?: string }
+    | Promise<void | { ok: boolean; error?: string }>;
   validate?: (v: Record<string, string>) => Record<string, string>;
   warning?: (v: Record<string, string>) => string | null;
   onFieldChange?: (
@@ -65,6 +70,7 @@ export default function FormModal({
 
   const [v, setV] = useState<Record<string, string>>(resolveInitial);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     if (open) {
@@ -103,8 +109,9 @@ export default function FormModal({
     });
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     const nextErrors: Record<string, string> = {};
 
     for (const f of activeFields) {
@@ -127,8 +134,22 @@ export default function FormModal({
       return;
     }
 
-    onSubmit(v);
-    onClose();
+    setSubmitting(true);
+    try {
+      const result = await onSubmit(v);
+      if (result && !result.ok) {
+        setErrors({ _form: result.error ?? "Data gagal disimpan." });
+        return;
+      }
+      onClose();
+    } catch (error) {
+      setErrors({
+        _form:
+          error instanceof Error ? error.message : "Data gagal disimpan.",
+      });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -238,15 +259,17 @@ export default function FormModal({
               <button
                 type="button"
                 onClick={onClose}
+                disabled={submitting}
                 className="h-10 w-full rounded-lg border border-line px-3.5 text-sm hover:bg-elevated sm:h-9 sm:w-auto"
               >
                 Batal
               </button>
               <button
                 type="submit"
-                className="h-10 w-full rounded-lg bg-fg px-3.5 text-sm font-medium text-bg hover:opacity-90 sm:h-9 sm:w-auto"
+                disabled={submitting}
+                className="h-10 w-full rounded-lg bg-fg px-3.5 text-sm font-medium text-bg hover:opacity-90 disabled:cursor-wait disabled:opacity-60 sm:h-9 sm:w-auto"
               >
-                {submitLabel}
+                {submitting ? "Menyimpan..." : submitLabel}
               </button>
             </div>
           </motion.form>

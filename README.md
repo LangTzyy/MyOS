@@ -1,6 +1,6 @@
 # MyFinance — Manajemen Keuangan Pribadi
 
-MyFinance adalah aplikasi web pencatat keuangan pribadi (*single-user*) berbahasa Indonesia untuk mencatat pemasukan, pengeluaran, transfer antar dompet, serta memantau posisi saldo pada dompet tunai maupun rekening bank. Aplikasi ini dibangun dengan React dan TypeScript menggunakan Vite dan menyimpan data secara lokal di browser (`localStorage`).
+MyFinance adalah aplikasi web pencatat keuangan pribadi berbahasa Indonesia untuk mencatat pemasukan, pengeluaran, transfer antar dompet, serta memantau posisi saldo. Aplikasi dibangun dengan React, TypeScript, dan Vite; autentikasi menggunakan Google Firebase dan data disimpan di Cloud Firestore.
 
 > Nama aplikasi (`APP_NAME`) dan tagline (`APP_TAGLINE`) tersimpan terpusat di `src/config/app.ts` agar mudah diubah sewaktu-waktu.
 
@@ -9,6 +9,7 @@ MyFinance adalah aplikasi web pencatat keuangan pribadi (*single-user*) berbahas
 - React 18 dan TypeScript
 - Vite
 - React Router
+- Firebase Authentication dan Cloud Firestore
 - Tailwind CSS
 - Framer Motion
 - Recharts
@@ -17,6 +18,9 @@ MyFinance adalah aplikasi web pencatat keuangan pribadi (*single-user*) berbahas
 ## Menjalankan proyek
 
 Pastikan Node.js dan npm sudah terpasang.
+
+Salin `.env.example` menjadi `.env.local`, lalu isi konfigurasi Firebase Web App
+dengan nilai dari Firebase Console. Jangan commit file `.env.local`.
 
 ```bash
 npm install
@@ -43,23 +47,34 @@ src/
 │   └── ui/            # Komponen UI yang digunakan kembali (FormModal, ConfirmDialog, PageHeader, Section)
 ├── config/
 │   └── app.ts         # Konstanta branding aplikasi (APP_NAME, APP_TAGLINE)
-├── data/
-│   └── seed.ts        # Data dummy awal (dompet, kategori, dan transaksi 3 bulan terakhir)
+├── auth/
+│   ├── AuthContext.tsx    # Sesi Firebase Auth dan login Google
+│   └── ProtectedRoute.tsx # Proteksi halaman aplikasi
 ├── lib/
 │   ├── cn.ts          # Helper penggabungan class Tailwind
+│   ├── firebase.ts    # Inisialisasi Firebase dan Firestore cache
 │   ├── finance.ts     # Selector saldo dompet, ringkasan pemasukan/pengeluaran, dan helper periode
 │   ├── icons.tsx      # Peta dan komponen ikon Lucide dinamis
 │   └── money.ts       # Utilitas formatRupiah() dan parseRupiah()
-├── pages/             # Halaman aplikasi (Dashboard, Transactions, Wallets, Reports, Settings)
+├── pages/             # Halaman Login dan halaman aplikasi
 ├── routes/
 │   └── nav.ts         # Konfigurasi navigasi utama dan sekunder
 ├── store/
-│   └── TransactionContext.tsx  # React Context + useReducer + persistensi localStorage
+│   └── TransactionContext.tsx  # Listener Firestore dan aksi CRUD async
 ├── types/
 │   └── index.ts       # Tipe domain keuangan (Wallet, Category, Transaction)
-├── App.tsx            # Definisi rute
+├── App.tsx            # Definisi rute publik dan terproteksi
 ├── index.css          # Gaya global dan variabel warna tema
-└── main.tsx           # Entry point React (membungkus <App /> dengan TransactionProvider)
+└── main.tsx           # Entry point React (membungkus <App /> dengan AuthProvider)
+```
+
+Inisialisasi Firebase berada di `src/lib/firebase.ts`. Firestore menggunakan
+persistent local cache. Setelah login, data pengguna berada di subkoleksi:
+
+```text
+users/{uid}/wallets/{walletId}
+users/{uid}/categories/{categoryId}
+users/{uid}/transactions/{transactionId}
 ```
 
 ## Halaman aplikasi
@@ -70,9 +85,11 @@ src/
 | `/transaksi` | Transaksi | Daftar/tabel transaksi dengan filter (bulan, dompet, tipe, kategori), pencarian catatan, dan CRUD pemasukan/pengeluaran/transfer |
 | `/dompet` | Dompet | Total saldo keseluruhan, kartu dompet (`Tunai` / `Rekening`) dengan saldo terhitung, CRUD dompet, dan tautan ke riwayat transaksi per dompet |
 | `/laporan` | Laporan | Grafik Recharts pemasukan vs pengeluaran per bulan serta pengeluaran per kategori dengan filter bulan (transfer dikecualikan) |
-| `/pengaturan` | Pengaturan | Toggle tema (Gelap/Terang), CRUD kategori transaksi, serta tombol Reset ke Data Dummy dan Hapus Semua Data |
+| `/pengaturan` | Pengaturan | Toggle tema, CRUD kategori, impor data lama dari localStorage, dan penghapusan data cloud |
 
-Akses ke `/` maupun rute lain yang tidak terdaftar akan diarahkan ke `/dashboard`.
+Semua halaman aplikasi memerlukan login Google. Pengunjung yang belum login hanya
+melihat halaman Login; sesi disimpan dengan Firebase Auth local persistence.
+Rute `/` diarahkan ke `/dashboard`.
 
 ## Model data dan konvensi
 
@@ -86,11 +103,19 @@ Tipe domain didefinisikan di `src/types/index.ts` (`Wallet`, `Category`, dan `Tr
 
 ## Penyimpanan data
 
-State dikelola oleh `TransactionProvider` di `src/store/TransactionContext.tsx` dan disimpan secara otomatis di browser menggunakan `localStorage` dengan key `myfinance:data`.
+`TransactionProvider` di `src/store/TransactionContext.tsx` mendengarkan tiga
+koleksi Firestore menggunakan `onSnapshot`. Semua aksi CRUD bersifat async dan
+mengembalikan `ActionResult`; kegagalan izin Firestore ditampilkan dengan pesan
+yang jelas. Saldo tetap dihitung dari transaksi dan tidak disimpan.
 
-- Jika `localStorage` kosong atau berisi JSON yang tidak valid, aplikasi otomatis memuat data contoh dari `src/data/seed.ts` (3 dompet: `Dompet Tunai`, `BCA`, `BRI`; 10 kategori; serta 50 transaksi dalam 3 bulan terakhir dari tanggal saat ini).
-- Pengguna dapat mengembalikan data contoh lewat **Reset ke Data Dummy** atau mengosongkan seluruh data lewat **Hapus Semua Data** di halaman **Pengaturan**.
-- Status buka/tutup sidebar disimpan di `localStorage` (`myos:sidebar`).
+- Data awal cloud kosong. Data lama di localStorage dengan key
+  `myfinance:data` dapat diimpor dari halaman **Pengaturan**. Impor memakai ID
+  dokumen lama sehingga aman diulang dan tidak menghapus data lokal otomatis.
+- Setelah impor berhasil, pengguna dapat menghapus data lokal melalui tombol
+  terpisah. **Hapus Semua Data** menghapus ketiga koleksi dalam batch maksimal
+  500 dokumen dan memerlukan pengguna mengetik `HAPUS`.
+- Status buka/tutup sidebar disimpan di localStorage dengan key
+  `myfinance:sidebar`.
 
 ## Tema
 

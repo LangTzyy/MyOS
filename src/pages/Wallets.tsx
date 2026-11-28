@@ -117,7 +117,7 @@ export default function Wallets() {
     return errs;
   };
 
-  const handleSubmit = (v: Record<string, string>) => {
+  const handleSubmit = async (v: Record<string, string>) => {
     const payload = {
       name: v.name.trim(),
       type: (v.type as WalletType) || "tunai",
@@ -127,10 +127,9 @@ export default function Wallets() {
     };
 
     if (editing) {
-      updateWallet(editing.id, payload);
-    } else {
-      addWallet(payload);
+      return updateWallet(editing.id, payload);
     }
+    return addWallet(payload);
   };
 
   return (
@@ -274,13 +273,9 @@ export default function Wallets() {
             : ""
         }
         blockedMessage={deleteError}
-        onConfirm={() => {
-          if (!deleting) return;
-          const res = deleteWallet(deleting.id);
-          if (!res.ok && res.error) {
-            setDeleteError(res.error);
-          }
-        }}
+        onConfirm={() =>
+          deleting ? deleteWallet(deleting.id) : undefined
+        }
       />
     </div>
   );

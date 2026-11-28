@@ -1,29 +1,72 @@
 import { useState } from "react";
-import { RotateCcw, Trash2 } from "lucide-react";
+import { CloudUpload, Trash2 } from "lucide-react";
 import CategoryManager from "../components/settings/CategoryManager";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import PageHeader from "../components/ui/PageHeader";
 import Section from "../components/ui/Section";
 import { cn } from "../lib/cn";
-import { useTransactions } from "../store/TransactionContext";
+import {
+  STORAGE_KEY,
+  useTransactions,
+  type ImportCounts,
+} from "../store/TransactionContext";
 
 type Theme = "dark" | "light";
 
+function hasLocalData(): boolean {
+  try {
+    return localStorage.getItem(STORAGE_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
 export default function Settings() {
-  const { resetToSeed, clearAll } = useTransactions();
+  const { importLocalData, clearAll } = useTransactions();
 
   const [theme, setTheme] = useState<Theme>(() =>
     document.documentElement.classList.contains("light") ? "light" : "dark",
   );
-  const [confirmAction, setConfirmAction] = useState<"reset" | "clear" | null>(
-    null,
-  );
+  const [confirmClear, setConfirmClear] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [localDataAvailable, setLocalDataAvailable] = useState(hasLocalData);
+  const [importing, setImporting] = useState(false);
+  const [importCounts, setImportCounts] = useState<ImportCounts | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
 
   const applyTheme = (next: Theme) => {
     setTheme(next);
     document.documentElement.classList.toggle("light", next === "light");
     document.documentElement.classList.toggle("dark", next !== "light");
+  };
+
+  const handleImport = async () => {
+    setImporting(true);
+    setImportError(null);
+    setNotice(null);
+    const result = await importLocalData();
+    setImporting(false);
+    if (!result.ok) {
+      setImportError(result.error ?? "Impor data lokal gagal.");
+      return;
+    }
+    setImportCounts(result.imported ?? null);
+    setNotice("Data lokal berhasil diimpor ke cloud.");
+  };
+
+  const handleRemoveLocalData = () => {
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+      setLocalDataAvailable(false);
+      setNotice("Data lokal berhasil dihapus.");
+      setImportError(null);
+    } catch (error) {
+      setImportError(
+        error instanceof Error
+          ? error.message
+          : "Data lokal gagal dihapus.",
+      );
+    }
   };
 
   return (
@@ -39,6 +82,14 @@ export default function Settings() {
           className="rounded-xl border border-accent/30 bg-accent/10 px-4 py-3 text-sm text-accent"
         >
           {notice}
+        </div>
+      )}
+      {importError && (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-400"
+        >
+          {importError}
         </div>
       )}
 
@@ -72,37 +123,55 @@ export default function Settings() {
 
       <Section title="Manajemen Data">
         <p className="mb-3 text-xs text-muted">
-          Data dompet, kategori, dan transaksi tersimpan lokal di browser Anda
-          (localStorage).
+          Data akun tersimpan di Firestore dan disinkronkan secara real-time.
+          Data lokal lama tidak dihapus otomatis.
         </p>
         <div className="divide-y divide-line">
           <div className="flex flex-wrap items-center justify-between gap-3 py-3">
             <div>
-              <div className="text-sm">Reset ke Data Dummy</div>
+              <div className="text-sm">Impor data lokal ke cloud</div>
               <div className="text-xs text-muted">
-                Kembalikan dompet, kategori, dan transaksi ke data contoh awal.
+                Salin data dari localStorage ke akun Firestore Anda.
               </div>
             </div>
             <button
               type="button"
-              onClick={() => setConfirmAction("reset")}
-              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-line px-3 text-xs font-medium hover:bg-elevated"
+              onClick={() => void handleImport()}
+              disabled={!localDataAvailable || importing}
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-line px-3 text-xs font-medium hover:bg-elevated disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <RotateCcw size={13} />
-              Reset ke Data Dummy
+              <CloudUpload size={13} />
+              {importing ? "Mengimpor..." : "Impor data lokal ke cloud"}
             </button>
           </div>
+          {importCounts && (
+            <div className="flex flex-wrap items-center justify-between gap-3 py-3">
+              <div className="text-xs text-sub">
+                Diimpor: {importCounts.wallets} dompet,{" "}
+                {importCounts.categories} kategori, dan{" "}
+                {importCounts.transactions} transaksi.
+              </div>
+              {localDataAvailable && (
+                <button
+                  type="button"
+                  onClick={handleRemoveLocalData}
+                  className="h-8 rounded-lg border border-line px-3 text-xs font-medium hover:bg-elevated"
+                >
+                  Hapus data lokal
+                </button>
+              )}
+            </div>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-3 py-3">
             <div>
               <div className="text-sm">Hapus Semua Data</div>
               <div className="text-xs text-muted">
-                Kosongkan seluruh dompet, kategori, dan transaksi agar dapat
-                mulai dari nol.
+                Hapus seluruh dompet, kategori, dan transaksi di akun cloud.
               </div>
             </div>
             <button
               type="button"
-              onClick={() => setConfirmAction("clear")}
+              onClick={() => setConfirmClear(true)}
               className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-red-500/30 bg-red-500/10 px-3 text-xs font-medium text-red-500 hover:bg-red-500/20"
             >
               <Trash2 size={13} />
@@ -113,30 +182,16 @@ export default function Settings() {
       </Section>
 
       <ConfirmDialog
-        open={confirmAction !== null}
-        onClose={() => setConfirmAction(null)}
-        title={
-          confirmAction === "reset"
-            ? "Reset ke Data Dummy"
-            : "Hapus Semua Data"
-        }
-        description={
-          confirmAction === "reset"
-            ? "Seluruh dompet, kategori, dan transaksi saat ini akan diganti dengan data dummy awal. Lanjutkan?"
-            : "Seluruh dompet, kategori, dan transaksi akan dihapus permanen dari penyimpanan lokal. Lanjutkan?"
-        }
-        confirmLabel={
-          confirmAction === "reset" ? "Ya, Reset Data" : "Ya, Hapus Semua"
-        }
-        danger={confirmAction === "clear"}
-        onConfirm={() => {
-          if (confirmAction === "reset") {
-            resetToSeed();
-            setNotice("Data berhasil dikembalikan ke data dummy awal.");
-          } else if (confirmAction === "clear") {
-            clearAll();
-            setNotice("Seluruh data berhasil dihapus.");
-          }
+        open={confirmClear}
+        onClose={() => setConfirmClear(false)}
+        title="Hapus Semua Data"
+        description="Seluruh dompet, kategori, dan transaksi di akun cloud akan dihapus permanen."
+        confirmLabel="Ya, Hapus Semua"
+        confirmationKeyword="HAPUS"
+        onConfirm={async () => {
+          const result = await clearAll();
+          if (result.ok) setNotice("Seluruh data cloud berhasil dihapus.");
+          return result;
         }}
       />
     </div>

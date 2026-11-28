@@ -78,7 +78,7 @@ export default function CategoryManager() {
     },
   ];
 
-  const handleSubmit = (v: Record<string, string>) => {
+  const handleSubmit = async (v: Record<string, string>) => {
     const payload = {
       name: v.name.trim(),
       type: (v.type as CategoryType) || "expense",
@@ -86,10 +86,9 @@ export default function CategoryManager() {
       color: v.color || "#10B981",
     };
     if (editing) {
-      updateCategory(editing.id, payload);
-    } else {
-      addCategory(payload);
+      return updateCategory(editing.id, payload);
     }
+    return addCategory(payload);
   };
 
   const incomeCategories = categories.filter((c) => c.type === "income");
@@ -198,13 +197,9 @@ export default function CategoryManager() {
             : ""
         }
         blockedMessage={deleteError}
-        onConfirm={() => {
-          if (!deleting) return;
-          const res = deleteCategory(deleting.id);
-          if (!res.ok && res.error) {
-            setDeleteError(res.error);
-          }
-        }}
+        onConfirm={() =>
+          deleting ? deleteCategory(deleting.id) : undefined
+        }
       />
     </section>
   );
