@@ -540,9 +540,9 @@ export default function Transactions() {
             ? `Apakah Anda yakin ingin menghapus transaksi "${deleting.note || TYPE_LABEL[deleting.type]}" sebesar ${formatRupiah(deleting.amount)}?`
             : ""
         }
-        onConfirm={() => {
-          if (deleting) deleteTransaction(deleting.id);
-        }}
+        onConfirm={() =>
+          deleting ? deleteTransaction(deleting.id) : undefined
+        }
       />
     </div>
   );

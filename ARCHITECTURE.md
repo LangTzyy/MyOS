@@ -6,17 +6,16 @@ Dokumen ini mendefinisikan arsitektur, kontrak data, aturan bisnis, dan panduan 
 
 ## 1. Gambaran Umum & Lingkup
 
-**MyFinance** adalah aplikasi web pencatat keuangan pribadi (*single-user*) berbahasa Indonesia yang berjalan sepenuhnya di sisi klien (*client-side SPA*) dengan penyimpanan lokal browser (`localStorage`).
+**MyFinance** adalah aplikasi web pencatat keuangan pribadi berbahasa Indonesia yang berjalan sebagai SPA sisi klien. Pengguna masuk dengan akun Google melalui Firebase Authentication; data tersimpan di Cloud Firestore dan disinkronkan real-time.
 
 ### Lingkup Aktif
 - Pencatatan transaksi **Pemasukan** (`income`), **Pengeluaran** (`expense`), dan **Transfer antar dompet** (`transfer`).
 - Pengelolaan **Dompet** dengan jenis **Tunai** (`tunai`) dan **Rekening** (`rekening`), dengan saldo yang selalu dihitung dinamis dari transaksi.
 - Pengelolaan **Kategori** pemasukan dan pengeluaran (ikon Lucide + warna).
 - Ringkasan **Dashboard** dan grafik **Laporan** (Recharts).
-- Pengaturan **Tema** (Gelap / Terang), **Kategori**, serta **Reset / Hapus Data**.
+- Pengaturan **Tema** (Gelap / Terang), **Kategori**, impor data lokal lama, serta penghapusan data cloud.
 
 ### Di Luar Lingkup (Tidak Ada Saat Ini)
-- Autentikasi multi-user, backend/API, atau sinkronisasi cloud/Firebase.
 - Fitur Anggaran (*Budget*), Target Tabungan (*SavingsGoal*), atau jenis dompet e-wallet terpisah.
 
 ---
@@ -26,6 +25,7 @@ Dokumen ini mendefinisikan arsitektur, kontrak data, aturan bisnis, dan panduan 
 Dari `package.json` dan `tsconfig.json`:
 - **UI & Bahasa**: React 18 (`^18.3.1`), TypeScript (`^5.5.3`, `strict: true`), Vite (`^5.4.0`).
 - **Routing**: `react-router-dom` (`^6.26.0`).
+- **Firebase**: Firebase Authentication dan Cloud Firestore (`firebase`).
 - **Styling & Animasi**: Tailwind CSS (`^3.4.10`, `darkMode: "class"`), `clsx`, `framer-motion` (`^11.3.0`).
 - **Visualisasi & Ikon**: `recharts` (`^2.12.7`), `lucide-react` (`^0.439.0`).
 
@@ -41,18 +41,21 @@ Perintah pengembangan:
 ```text
 main.tsx
  └── BrowserRouter
-      └── TransactionProvider (useReducer + localStorage "myfinance:data")
-           └── App.tsx (Routes)
-                └── AppLayout (Sidebar + Topbar + Outlet)
-                      ├── /dashboard   -> Dashboard.tsx
-                      ├── /transaksi   -> Transactions.tsx (+ TransactionModal)
-                      ├── /dompet      -> Wallets.tsx
-                      ├── /laporan     -> Reports.tsx
-                      └── /pengaturan  -> Settings.tsx (+ CategoryManager)
+      └── AuthProvider (Firebase Auth, browserLocalPersistence)
+           └── App.tsx
+                ├── /login -> Login.tsx
+                └── ProtectedRoute
+                     └── TransactionProvider (onSnapshot per koleksi)
+                          └── AppLayout (Sidebar + Topbar + Outlet)
+                                ├── /dashboard   -> Dashboard.tsx
+                                ├── /transaksi   -> Transactions.tsx (+ TransactionModal)
+                                ├── /dompet      -> Wallets.tsx
+                                ├── /laporan     -> Reports.tsx
+                                └── /pengaturan  -> Settings.tsx (+ CategoryManager)
 ```
 
 Prinsip utama:
-1. **Single Source of Truth**: Seluruh data (`wallets`, `categories`, `transactions`) hidup di `TransactionContext` dan langsung disinkronkan ke `localStorage`.
+1. **Single Source of Truth**: Data pengguna tersimpan per UID di Firestore; `TransactionContext` menerima pembaruan real-time melalui satu listener untuk setiap koleksi.
 2. **Derived State**: Saldo dompet, total pemasukan, total pengeluaran, dan selisih tidak pernah disimpan ke state/storage; semuanya dihitung melalui *pure functions* di `src/lib/finance.ts`.
 3. **Zero `any`**: Seluruh kode TypeScript mengikuti mode `strict` tanpa tipe `any`.
 
@@ -65,13 +68,15 @@ Prinsip utama:
 | `index.html` | Root HTML (`lang="id"`, `class="dark"`, font Inter, judul halaman) |
 | `tailwind.config.js` | Mapping token warna CSS variables ke utilitas Tailwind (`bg`, `surface`, `elevated`, `line`, `fg`, `sub`, `muted`, `accent`) |
 | `src/index.css` | Definisi CSS variables tema gelap (`:root`) dan tema terang (`:root.light`) |
-| `src/main.tsx` | Entry point; membungkus `<App />` dengan `BrowserRouter` dan `TransactionProvider` |
-| `src/App.tsx` | Definisi rute SPA di bawah `AppLayout` dengan redirect `/` dan `*` ke `/dashboard` |
+| `src/main.tsx` | Entry point; membungkus `<App />` dengan `BrowserRouter` dan `AuthProvider` |
+| `src/App.tsx` | Definisi halaman login dan rute aplikasi terproteksi |
+| `src/auth/AuthContext.tsx` | Sesi Firebase Auth, persistensi lokal, login Google, dan logout |
+| `src/auth/ProtectedRoute.tsx` | Loading auth dan proteksi halaman untuk pengguna belum login |
+| `src/lib/firebase.ts` | Inisialisasi Firebase dari `VITE_FIREBASE_*` dan Firestore persistent local cache |
 | `src/config/app.ts` | Konstanta branding terpusat (`APP_NAME`, `APP_TAGLINE`) |
 | `src/routes/nav.ts` | Daftar menu sidebar (`mainNav` dan `secondaryNav`) beserta ikon Lucide |
 | `src/types/index.ts` | Definisi tipe domain (`Wallet`, `Category`, `Transaction`, `WalletType`, `CategoryType`, `TransactionType`) |
-| `src/data/seed.ts` | `createSeedData()` menghasilkan data contoh awal (3 dompet, 10 kategori, 50 transaksi dalam 3 bulan terakhir dari tanggal saat ini) |
-| `src/store/TransactionContext.tsx` | `TransactionProvider` (`useReducer` + `localStorage`) dan hook `useTransactions()` |
+| `src/store/TransactionContext.tsx` | Listener Firestore, aksi CRUD async, impor lokal, dan hook `useTransactions()` |
 | `src/lib/cn.ts` | Helper `cn()` pembungkus `clsx` |
 | `src/lib/money.ts` | `formatRupiah()` (tanpa desimal, locale `id-ID`) dan `parseRupiah()` |
 | `src/lib/finance.ts` | Kalkulasi saldo, ringkasan periode, daftar bulan, serta cek pemakaian dompet/kategori |
@@ -90,7 +95,7 @@ Prinsip utama:
 | `src/pages/Transactions.tsx` | Daftar/tabel transaksi terurut terbaru, filter multi-kriteria, pencarian, dan CRUD transaksi |
 | `src/pages/Wallets.tsx` | Total saldo, kartu dompet, CRUD dompet, dan navigasi ke transaksi per dompet |
 | `src/pages/Reports.tsx` | Filter bulan, metrik ringkas, chart Recharts arus kas bulanan & pengeluaran per kategori |
-| `src/pages/Settings.tsx` | Pengaturan tema Gelap/Terang, manajemen kategori, Reset ke Data Dummy, Hapus Semua Data |
+| `src/pages/Settings.tsx` | Pengaturan tema, manajemen kategori, impor data lokal, dan hapus semua data cloud |
 
 ---
 
@@ -131,20 +136,39 @@ Prinsip utama:
 
 ---
 
-## 6. State Management & Penyimpanan Lokal
+## 6. Autentikasi, State Management & Penyimpanan
+
+### Firebase
+
+`src/lib/firebase.ts` membaca seluruh konfigurasi dari variabel `VITE_FIREBASE_*`.
+Salin `.env.example` ke `.env.local` dan isi dari Firebase Console; jangan commit
+nilai konfigurasi lokal. Firestore diinisialisasi dengan `persistentLocalCache()`.
+Firebase Auth memakai `browserLocalPersistence` dan Google popup sign-in.
+
+Data disimpan dalam koleksi per pengguna:
+
+```text
+users/{uid}/wallets/{walletId}
+users/{uid}/categories/{categoryId}
+users/{uid}/transactions/{transactionId}
+```
+
+Transfer tetap satu dokumen transaksi dengan `walletId` dan `toWalletId`.
 
 ### `TransactionContext` (`src/store/TransactionContext.tsx`)
 Hook `useTransactions()` menyediakan:
 - **State**: `wallets`, `categories`, `transactions`.
-- **Aksi Dompet**: `addWallet`, `updateWallet`, `deleteWallet` (mengembalikan `ActionResult`).
-- **Aksi Kategori**: `addCategory`, `updateCategory`, `deleteCategory` (mengembalikan `ActionResult`).
-- **Aksi Transaksi**: `addTransaction`, `updateTransaction`, `deleteTransaction`.
+- **Loading dan Error**: `loading` menjadi `false` setelah snapshot pertama ketiga koleksi diterima; error listener ditampilkan di UI.
+- **Aksi CRUD**: seluruh aksi dompet, kategori, dan transaksi async serta mengembalikan `Promise<ActionResult>`. Error `permission-denied` menampilkan instruksi pemeriksaan Firestore security rules.
 - **Selector**: `getWalletBalance(walletId)`, `getTotalBalance()`.
-- **Utilitas Data**: `resetToSeed()`, `clearAll()`.
+- **Utilitas Data**: impor data lama berdasarkan ID dokumen lokal dan `clearAll()` dengan `writeBatch` maksimal 500 dokumen per batch.
+
+Satu `useEffect` yang bergantung pada `user.uid` membuat satu listener untuk
+setiap subkoleksi dan membersihkan ketiganya melalui fungsi unsubscribe.
 
 ### Kunci `localStorage`
-- `"myfinance:data"`: menyimpan objek JSON `{ wallets, categories, transactions }`. Saat startup, `loadInitialState()` melakukan `JSON.parse` dalam `try/catch` dan memvalidasi bentuk data lewat `isTransactionState()`. Jika kosong, rusak, atau tidak valid, otomatis fallback ke `createSeedData()`.
-- `"myos:sidebar"`: menyimpan status *collapsed* sidebar desktop (`"1"` / `"0"`). *(Catatan: prefix masih `myos:` dari template awal).*
+- `"myfinance:data"`: hanya dipakai untuk membaca dan mengimpor data versi lokal yang sudah ada. Data tidak dihapus otomatis; pengguna dapat menghapusnya setelah impor berhasil.
+- `"myfinance:sidebar"`: menyimpan status *collapsed* sidebar desktop (`"1"` / `"0"`).
 
 ---
 
@@ -156,7 +180,7 @@ Hook `useTransactions()` menyediakan:
 
 ### Komponen UI Reusable
 - **`FormModal`**: Mendukung `fields` statis maupun fungsi `(values) => Field[]`, `visible` per field, `onFieldChange` (untuk menyinkronkan nilai field dependen seperti mengganti `categoryId`/`toWalletId` saat `type` berubah), `validate` (error inline per field atau `_form`), dan `warning` (banner peringatan non-blocking).
-- **`ConfirmDialog`**: Digunakan untuk semua konfirmasi penghapusan dan reset/hapus semua data. Mendukung `blockedMessage` untuk menampilkan alasan penolakan ketika entitas masih digunakan.
+- **`ConfirmDialog`**: Digunakan untuk konfirmasi hapus; mendukung alasan pemblokiran, operasi async, serta keyword `HAPUS` pada penghapusan semua data.
 - **Tema**: Menggunakan CSS variables RGB triplets (`--bg`, `--surface`, `--elevated`, `--line`, `--fg`, `--sub`, `--muted`, `--accent`) sehingga seluruh komponen Tailwind maupun chart Recharts (`stroke="rgb(var(--line))"`, `fill="rgb(var(--accent))"`, dll.) beradaptasi otomatis antara mode Gelap dan Terang.
 
 ---
@@ -168,15 +192,11 @@ Hook `useTransactions()` menyediakan:
 - Perbarui `<title>` di `index.html` dan teks di `README.md` jika mengganti nama.
 
 ### Menambah Halaman / Fitur Baru (mis. Anggaran atau Target)
-1. Tambahkan tipe di `src/types/index.ts` dan state/aksi reducer di `src/store/TransactionContext.tsx` (jangan lupa perbarui `isTransactionState` serta `createSeedData` / `clearAll` agar data lama di `localStorage` tetap aman bermigrasi).
+1. Tambahkan tipe di `src/types/index.ts`, lalu perbarui state, listener, dan aksi Firestore di `src/store/TransactionContext.tsx`.
 2. Buat halaman baru di `src/pages/`, daftarkan rute di `src/App.tsx`, dan tambahkan item menu di `src/routes/nav.ts`.
 3. Gunakan `PageHeader`, `Section`, `FormModal`, dan `ConfirmDialog` agar konsisten.
 
-### Migrasi ke Backend / Firebase di Masa Depan
-- Seluruh halaman UI hanya berkomunikasi dengan `useTransactions()` dan fungsi murni di `src/lib/finance.ts`.
-- Untuk berpindah dari `localStorage` ke API atau Firestore, cukup ubah implementasi di dalam `src/store/TransactionContext.tsx` (dan tambahkan state `loading`/`error` jika asinkron) tanpa perlu mengubah logika UI di tiap halaman.
-
 ### Catatan Teknis Saat Ini
 - **Topbar Search & Notifications**: Tombol pencarian (`⌘K`) dan ikon lonceng notifikasi di `src/components/layout/Topbar.tsx` saat ini masih berupa UI statis (belum terhubung ke command palette atau daftar notifikasi).
-- **Ukuran Bundle Produksi**: `vite build` menghasilkan 1 JS chunk utama sekitar ~763 kB (terutama karena `recharts` dan `framer-motion`). Jika diperlukan di masa depan, halaman `Reports.tsx` dapat di-*lazy load* dengan `React.lazy` atau dikonfigurasi `manualChunks` di `vite.config.ts`.
-- **Migrasi Data `localStorage` Lama**: Jika skema `TransactionState` berubah di masa mendatang dan perlu mempertahankan data user lama alih-alih fallback ke `createSeedData()`, tambahkan fungsi migrasi eksplisit sebelum `isTransactionState()` atau gunakan key berversi (mis. `"myfinance:data:v2"`).
+- **Ukuran Bundle Produksi**: Build saat migrasi menghasilkan JS utama sekitar 1.56 MB (420 kB gzip), termasuk Firebase, Recharts, dan Framer Motion. Jika perlu, halaman laporan dapat di-*lazy load* atau vendor dipisahkan dengan `manualChunks` di `vite.config.ts`.
+- **Migrasi Data Lokal**: Impor memakai ID dokumen dari data `myfinance:data`, sehingga operasi impor ulang memperbarui dokumen yang sama dan tidak menduplikasi data.

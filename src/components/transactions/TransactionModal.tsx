@@ -197,7 +197,7 @@ export default function TransactionModal({
     return null;
   };
 
-  const handleSubmit = (v: Record<string, string>) => {
+  const handleSubmit = async (v: Record<string, string>) => {
     const type = (v.type as TransactionType) || "expense";
     const payload = {
       type,
@@ -210,10 +210,9 @@ export default function TransactionModal({
     };
 
     if (editing) {
-      updateTransaction(editing.id, payload);
-    } else {
-      addTransaction(payload);
+      return updateTransaction(editing.id, payload);
     }
+    return addTransaction(payload);
   };
 
   return (

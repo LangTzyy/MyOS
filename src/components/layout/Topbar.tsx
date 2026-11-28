@@ -1,6 +1,7 @@
 import { useLocation } from "react-router-dom";
 import { Bell, Menu, Search } from "lucide-react";
 import { APP_NAME } from "../../config/app";
+import { useAuth } from "../../auth/AuthContext";
 
 const crumbsOf = (p: string) => {
   const s = p.split("/").filter(Boolean);
@@ -11,6 +12,8 @@ const crumbsOf = (p: string) => {
 
 export default function Topbar({ onMenu }: { onMenu: () => void }) {
   const crumbs = crumbsOf(useLocation().pathname);
+  const { user } = useAuth();
+  const userLabel = user?.displayName || user?.email || "Pengguna";
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-bg/80 px-4 backdrop-blur md:px-6">
       <button
@@ -57,7 +60,7 @@ export default function Topbar({ onMenu }: { onMenu: () => void }) {
           <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-accent" />
         </button>
         <div className="grid h-8 w-8 place-items-center rounded-full bg-elevated text-xs font-medium">
-          G
+          {userLabel.charAt(0).toUpperCase()}
         </div>
       </div>
     </header>

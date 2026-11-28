@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { AlertTriangle, X } from "lucide-react";
 
@@ -11,7 +11,11 @@ interface Props {
   cancelLabel?: string;
   danger?: boolean;
   blockedMessage?: string | null;
-  onConfirm?: () => void;
+  confirmationKeyword?: string;
+  onConfirm?: () =>
+    | void
+    | { ok: boolean; error?: string }
+    | Promise<void | { ok: boolean; error?: string }>;
 }
 
 export default function ConfirmDialog({
@@ -23,8 +27,20 @@ export default function ConfirmDialog({
   cancelLabel = "Batal",
   danger = true,
   blockedMessage,
+  confirmationKeyword,
   onConfirm,
 }: Props) {
+  const [confirmation, setConfirmation] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      setConfirmation("");
+      setActionError(null);
+    }
+  }, [open]);
+
   useEffect(() => {
     if (!open) return;
     const h = (e: KeyboardEvent) => {
@@ -33,6 +49,26 @@ export default function ConfirmDialog({
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
   }, [open, onClose]);
+
+  const handleConfirm = async () => {
+    if (submitting) return;
+    setSubmitting(true);
+    setActionError(null);
+    try {
+      const result = await onConfirm?.();
+      if (result && !result.ok) {
+        setActionError(result.error ?? "Tindakan gagal dilakukan.");
+        return;
+      }
+      onClose();
+    } catch (error) {
+      setActionError(
+        error instanceof Error ? error.message : "Tindakan gagal dilakukan.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <AnimatePresence>
@@ -76,19 +112,33 @@ export default function ConfirmDialog({
               </button>
             </div>
 
-            {blockedMessage ? (
+            {blockedMessage || actionError ? (
               <div
                 role="alert"
                 className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-400"
               >
-                {blockedMessage}
+                {actionError ?? blockedMessage}
               </div>
             ) : (
               <p className="text-sm text-sub">{description}</p>
             )}
 
+            {confirmationKeyword && !blockedMessage && (
+              <label className="mt-4 block text-sm">
+                <span className="mb-1.5 block text-xs text-sub">
+                  Ketik {confirmationKeyword} untuk melanjutkan
+                </span>
+                <input
+                  autoComplete="off"
+                  value={confirmation}
+                  onChange={(event) => setConfirmation(event.target.value)}
+                  className="w-full rounded-lg border border-line bg-bg px-3 py-2 text-sm outline-none focus:border-accent"
+                />
+              </label>
+            )}
+
             <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              {blockedMessage ? (
+              {blockedMessage && !actionError ? (
                 <button
                   type="button"
                   onClick={onClose}
@@ -101,23 +151,26 @@ export default function ConfirmDialog({
                   <button
                     type="button"
                     onClick={onClose}
+                    disabled={submitting}
                     className="h-10 w-full rounded-lg border border-line px-3.5 text-sm hover:bg-elevated sm:h-9 sm:w-auto"
                   >
                     {cancelLabel}
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      onConfirm?.();
-                      onClose();
-                    }}
+                    onClick={() => void handleConfirm()}
+                    disabled={
+                      submitting ||
+                      (confirmationKeyword !== undefined &&
+                        confirmation !== confirmationKeyword)
+                    }
                     className={
                       danger
-                        ? "h-10 w-full rounded-lg bg-red-500 px-3.5 text-sm font-medium text-white hover:bg-red-600 sm:h-9 sm:w-auto"
-                        : "h-10 w-full rounded-lg bg-fg px-3.5 text-sm font-medium text-bg hover:opacity-90 sm:h-9 sm:w-auto"
+                        ? "h-10 w-full rounded-lg bg-red-500 px-3.5 text-sm font-medium text-white hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-50 sm:h-9 sm:w-auto"
+                        : "h-10 w-full rounded-lg bg-fg px-3.5 text-sm font-medium text-bg hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 sm:h-9 sm:w-auto"
                     }
                   >
-                    {confirmLabel}
+                    {submitting ? "Memproses..." : confirmLabel}
                   </button>
                 </>
               )}

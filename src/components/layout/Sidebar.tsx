@@ -1,7 +1,8 @@
 import { NavLink } from "react-router-dom";
-import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { cn } from "../../lib/cn";
 import { mainNav, secondaryNav } from "../../routes/nav";
+import { useAuth } from "../../auth/AuthContext";
 import Logo from "./Logo";
 
 function Item({
@@ -70,6 +71,10 @@ export default function Sidebar({
   mobile,
 }: Props) {
   const c = collapsed && !mobile;
+  const { user, signOut } = useAuth();
+  const userLabel = user?.displayName || user?.email || "Pengguna";
+  const userInitial = userLabel.charAt(0).toUpperCase();
+
   return (
     <aside className="flex h-full flex-col border-r border-line bg-surface px-3 py-4">
       <div
@@ -96,13 +101,24 @@ export default function Sidebar({
         )}
       >
         <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-elevated text-xs font-medium">
-          G
+          {userInitial}
         </div>
         {!c && (
           <div className="min-w-0 flex-1 leading-tight">
-            <div className="truncate text-sm">Gilang</div>
-            <div className="truncate text-xs text-muted">Pribadi</div>
+            <div className="truncate text-sm">{userLabel}</div>
+            <div className="truncate text-xs text-muted">Akun Google</div>
           </div>
+        )}
+        {!c && (
+          <button
+            type="button"
+            onClick={() => void signOut()}
+            aria-label="Keluar"
+            title="Keluar"
+            className="rounded-md p-1.5 text-muted hover:bg-elevated hover:text-fg"
+          >
+            <LogOut size={15} />
+          </button>
         )}
         {!mobile && onToggle && !c && (
           <button
@@ -121,6 +137,17 @@ export default function Sidebar({
           className="mx-auto mt-2 rounded-md p-1.5 text-muted hover:bg-elevated hover:text-fg"
         >
           <PanelLeftOpen size={16} />
+        </button>
+      )}
+      {c && !mobile && (
+        <button
+          type="button"
+          onClick={() => void signOut()}
+          aria-label="Keluar"
+          title="Keluar"
+          className="mx-auto mt-2 rounded-md p-1.5 text-muted hover:bg-elevated hover:text-fg"
+        >
+          <LogOut size={15} />
         </button>
       )}
     </aside>
