@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   ArrowRight,
   Pencil,
@@ -44,20 +44,31 @@ export default function Wallets() {
   const [editing, setEditing] = useState<Wallet | null>(null);
   const [deleting, setDeleting] = useState<Wallet | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const modalTriggerRef = useRef<HTMLElement | null>(null);
+  const deleteTriggerRef = useRef<HTMLElement | null>(null);
 
   const totalBalance = getTotalBalance();
 
-  const openCreate = () => {
+  const openCreate = (event: React.MouseEvent<HTMLButtonElement>) => {
+    modalTriggerRef.current = event.currentTarget;
     setEditing(null);
     setModalOpen(true);
   };
 
-  const openEdit = (wallet: Wallet) => {
+  const openEdit = (
+    wallet: Wallet,
+    event: React.MouseEvent<HTMLButtonElement>,
+  ) => {
+    modalTriggerRef.current = event.currentTarget;
     setEditing(wallet);
     setModalOpen(true);
   };
 
-  const openDelete = (wallet: Wallet) => {
+  const openDelete = (
+    wallet: Wallet,
+    event: React.MouseEvent<HTMLButtonElement>,
+  ) => {
+    deleteTriggerRef.current = event.currentTarget;
     setDeleteError(
       isWalletUsed(wallet.id, transactions)
         ? `Dompet "${wallet.name}" tidak dapat dihapus karena masih memiliki transaksi terkait. Hapus atau pindahkan transaksinya terlebih dahulu.`
@@ -144,7 +155,7 @@ export default function Wallets() {
       <div className="rounded-xl border border-line bg-surface p-5">
         <div className="text-xs text-muted">Total Saldo Seluruh Dompet</div>
         <div
-          className={`mt-1.5 text-2xl font-semibold tracking-tight tabular-nums ${
+          className={`mt-1.5 truncate text-[clamp(1.25rem,6vw,1.5rem)] font-semibold tracking-tight tabular-nums whitespace-nowrap ${
             totalBalance < 0 ? "text-red-500" : ""
           }`}
         >
@@ -169,7 +180,7 @@ export default function Wallets() {
           <button
             type="button"
             onClick={openCreate}
-            className="mt-4 h-9 rounded-lg bg-fg px-4 text-sm font-medium text-bg hover:opacity-90"
+            className="mt-4 h-11 rounded-lg bg-fg px-4 text-sm font-medium text-bg hover:opacity-90"
           >
             + Tambah Dompet
           </button>
@@ -210,17 +221,17 @@ export default function Wallets() {
                   <div className="flex shrink-0 items-center gap-1">
                     <button
                       type="button"
-                      onClick={() => openEdit(w)}
+                      onClick={(event) => openEdit(w, event)}
                       aria-label={`Ubah ${w.name}`}
-                      className="rounded-md p-1.5 text-muted hover:bg-elevated hover:text-fg"
+                      className="grid h-11 w-11 place-items-center rounded-md text-muted hover:bg-elevated hover:text-fg"
                     >
                       <Pencil size={15} />
                     </button>
                     <button
                       type="button"
-                      onClick={() => openDelete(w)}
+                      onClick={(event) => openDelete(w, event)}
                       aria-label={`Hapus ${w.name}`}
-                      className="rounded-md p-1.5 text-muted hover:bg-elevated hover:text-red-500"
+                      className="grid h-11 w-11 place-items-center rounded-md text-muted hover:bg-elevated hover:text-red-500"
                     >
                       <Trash2 size={15} />
                     </button>
@@ -233,15 +244,15 @@ export default function Wallets() {
                 >
                   <div className="text-xs text-muted">Saldo saat ini</div>
                   <div
-                    className={`mt-0.5 text-xl font-semibold tracking-tight tabular-nums ${
+                    className={`mt-0.5 max-w-full truncate text-[clamp(1rem,5vw,1.25rem)] font-semibold tracking-tight tabular-nums whitespace-nowrap ${
                       currentBalance < 0 ? "text-red-500" : ""
                     }`}
                   >
                     {formatRupiah(currentBalance)}
                   </div>
-                  <div className="mt-4 flex items-center justify-between border-t border-line pt-3 text-xs text-muted">
-                    <span>Saldo awal: {formatRupiah(w.initialBalance)}</span>
-                    <span className="inline-flex items-center gap-1 text-sub group-hover:text-accent">
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-xs text-muted">
+                    <span className="min-w-0 truncate">Saldo awal: {formatRupiah(w.initialBalance)}</span>
+                    <span className="inline-flex shrink-0 items-center gap-1 text-sub group-hover:text-accent">
                       {txCount} transaksi
                       <ArrowRight size={12} />
                     </span>
@@ -261,11 +272,13 @@ export default function Wallets() {
         fields={fields}
         validate={validate}
         onSubmit={handleSubmit}
+        returnFocusRef={modalTriggerRef}
       />
 
       <ConfirmDialog
         open={Boolean(deleting)}
         onClose={() => setDeleting(null)}
+        returnFocusRef={deleteTriggerRef}
         title="Hapus Dompet"
         description={
           deleting

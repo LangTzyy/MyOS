@@ -1,10 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { BarChart3 } from "lucide-react";
 import {
   Bar,
   BarChart,
   CartesianGrid,
   Cell,
+  Legend,
   Pie,
   PieChart,
   ResponsiveContainer,
@@ -25,10 +26,19 @@ import { useTransactions } from "../store/TransactionContext";
 
 export default function Reports() {
   const { categories, transactions } = useTransactions();
+  const [isMobile, setIsMobile] = useState(false);
 
   const [selectedPeriod, setSelectedPeriod] = useState<string>(() =>
     formatPeriodYYYYMM(new Date()),
   );
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia("(max-width: 639px)");
+    const updateViewport = () => setIsMobile(mediaQuery.matches);
+    updateViewport();
+    mediaQuery.addEventListener("change", updateViewport);
+    return () => mediaQuery.removeEventListener("change", updateViewport);
+  }, []);
 
   const periods = useMemo(
     () => getAvailablePeriods(transactions),
@@ -101,7 +111,7 @@ export default function Reports() {
           aria-label="Pilih bulan laporan"
           value={selectedPeriod}
           onChange={(e) => setSelectedPeriod(e.target.value)}
-          className="h-9 rounded-lg border border-line bg-bg px-3 text-sm outline-none focus:border-accent"
+          className="h-11 min-w-0 max-w-full rounded-lg border border-line bg-bg px-3 text-base outline-none focus:border-accent sm:text-sm"
         >
           {periods.map((p) => (
             <option key={p} value={p}>
@@ -116,7 +126,7 @@ export default function Reports() {
           <div className="text-xs text-muted">
             Pemasukan ({formatMonthLabel(selectedPeriod)})
           </div>
-          <div className="mt-1.5 text-lg font-semibold tabular-nums text-accent">
+          <div className="mt-1.5 max-w-full truncate whitespace-nowrap text-[clamp(0.9rem,3vw,1.125rem)] font-semibold tabular-nums text-accent">
             {formatRupiah(monthly.income)}
           </div>
         </div>
@@ -124,7 +134,7 @@ export default function Reports() {
           <div className="text-xs text-muted">
             Pengeluaran ({formatMonthLabel(selectedPeriod)})
           </div>
-          <div className="mt-1.5 text-lg font-semibold tabular-nums text-red-500">
+          <div className="mt-1.5 max-w-full truncate whitespace-nowrap text-[clamp(0.9rem,3vw,1.125rem)] font-semibold tabular-nums text-red-500">
             {formatRupiah(monthly.expense)}
           </div>
         </div>
@@ -133,7 +143,7 @@ export default function Reports() {
             Selisih ({formatMonthLabel(selectedPeriod)})
           </div>
           <div
-            className={`mt-1.5 text-lg font-semibold tabular-nums ${
+            className={`mt-1.5 max-w-full truncate whitespace-nowrap text-[clamp(0.9rem,3vw,1.125rem)] font-semibold tabular-nums ${
               monthly.net < 0 ? "text-red-500" : "text-accent"
             }`}
           >
@@ -143,7 +153,7 @@ export default function Reports() {
         <div className="rounded-xl border border-line bg-surface p-4">
           <div className="text-xs text-muted">Selisih Keseluruhan</div>
           <div
-            className={`mt-1.5 text-lg font-semibold tabular-nums ${
+            className={`mt-1.5 max-w-full truncate whitespace-nowrap text-[clamp(0.9rem,3vw,1.125rem)] font-semibold tabular-nums ${
               overall.net < 0 ? "text-red-500" : ""
             }`}
           >
@@ -167,13 +177,16 @@ export default function Reports() {
         </div>
       ) : (
         <>
-          <div className="grid gap-6 lg:grid-cols-2">
-            <Section title="Pemasukan vs Pengeluaran per Bulan">
-              <div className="h-64">
+          <div className="grid min-w-0 gap-6 lg:grid-cols-2">
+            <Section
+              title="Pemasukan vs Pengeluaran per Bulan"
+              className="min-w-0"
+            >
+              <div className="h-60 sm:h-72 lg:h-80">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
                     data={monthlyCashflow}
-                    margin={{ left: 4, right: 4 }}
+                    margin={{ left: 0, right: 0, top: 8, bottom: 12 }}
                   >
                     <CartesianGrid
                       vertical={false}
@@ -183,13 +196,16 @@ export default function Reports() {
                       dataKey="period"
                       tickLine={false}
                       axisLine={false}
-                      tick={{ fill: "rgb(var(--muted))", fontSize: 11 }}
+                      tick={{ fill: "rgb(var(--muted))", fontSize: 10 }}
+                      tickFormatter={(value: string) =>
+                        isMobile ? value.slice(0, 3) : value
+                      }
                     />
                     <YAxis
                       tickLine={false}
                       axisLine={false}
-                      width={52}
-                      tick={{ fill: "rgb(var(--muted))", fontSize: 11 }}
+                      width={isMobile ? 42 : 52}
+                      tick={{ fill: "rgb(var(--muted))", fontSize: 10 }}
                       tickFormatter={(val: number) =>
                         val >= 1_000_000
                           ? `${(val / 1_000_000).toFixed(1)}jt`
@@ -211,6 +227,11 @@ export default function Reports() {
                         formatRupiah(Number(value))
                       }
                     />
+                    <Legend
+                      verticalAlign="bottom"
+                      height={28}
+                      wrapperStyle={{ fontSize: 11 }}
+                    />
                     <Bar
                       dataKey="pemasukan"
                       name="Pemasukan"
@@ -230,13 +251,14 @@ export default function Reports() {
 
             <Section
               title={`Pengeluaran per Kategori (${formatMonthLabel(selectedPeriod)})`}
+              className="min-w-0"
             >
               {categoryBreakdown.length === 0 ? (
-                <div className="flex h-64 items-center justify-center text-xs text-muted">
+                <div className="flex h-60 items-center justify-center text-xs text-muted sm:h-72 lg:h-80">
                   Belum ada pengeluaran pada bulan ini.
                 </div>
               ) : (
-                <div className="h-64">
+                <div className="h-60 sm:h-72 lg:h-80">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
                       <Pie
@@ -245,8 +267,8 @@ export default function Reports() {
                         nameKey="name"
                         cx="50%"
                         cy="50%"
-                        innerRadius={52}
-                        outerRadius={86}
+                        innerRadius={isMobile ? 42 : 52}
+                        outerRadius={isMobile ? 72 : 86}
                         paddingAngle={2}
                       >
                         {categoryBreakdown.map((entry) => (
@@ -280,7 +302,32 @@ export default function Reports() {
                 Tidak ada pengeluaran pada bulan ini.
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <>
+                <ul className="space-y-2 md:hidden">
+                  {categoryBreakdown.map((row) => (
+                  <li
+                    key={row.id}
+                    className="flex min-w-0 items-center justify-between gap-3 rounded-lg bg-elevated/50 px-3 py-3"
+                  >
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span
+                        className="h-2.5 w-2.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: row.color }}
+                      />
+                      <span className="truncate text-sm">{row.name}</span>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <div className="whitespace-nowrap text-sm font-medium tabular-nums text-red-500">
+                        {formatRupiah(row.amount)}
+                      </div>
+                      <div className="text-xs text-sub tabular-nums">
+                        {row.percent}%
+                      </div>
+                    </div>
+                  </li>
+                  ))}
+                </ul>
+                <div className="hidden overflow-x-auto md:block">
                 <table className="w-full text-left text-sm">
                   <thead className="border-b border-line text-xs text-muted">
                     <tr>
@@ -315,7 +362,8 @@ export default function Reports() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+                </div>
+              </>
             )}
           </Section>
         </>

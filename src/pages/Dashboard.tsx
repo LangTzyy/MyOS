@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowDownLeft,
@@ -38,6 +38,14 @@ export default function Dashboard() {
     getTotalBalance,
   } = useTransactions();
   const [modalOpen, setModalOpen] = useState(false);
+  const modalTriggerRef = useRef<HTMLElement | null>(null);
+
+  const openTransactionModal = (
+    event: React.MouseEvent<HTMLButtonElement>,
+  ) => {
+    modalTriggerRef.current = event.currentTarget;
+    setModalOpen(true);
+  };
 
   const currentPeriod = formatPeriodYYYYMM(new Date());
   const totalBalance = getTotalBalance();
@@ -101,7 +109,7 @@ export default function Dashboard() {
         title="Dashboard"
         sub={`Ringkasan saldo & arus kas · ${formatMonthLabel(currentPeriod)}`}
         action={canAddTransaction ? "Tambah Transaksi" : undefined}
-        onAction={() => setModalOpen(true)}
+        onAction={openTransactionModal}
       />
 
       {!canAddTransaction && (
@@ -137,7 +145,7 @@ export default function Dashboard() {
               <card.icon size={15} />
             </div>
             <div
-              className={`mt-2.5 text-xl font-semibold tracking-tight tabular-nums ${card.tone}`}
+              className={`mt-2.5 max-w-full truncate whitespace-nowrap text-[clamp(1rem,5vw,1.25rem)] font-semibold tracking-tight tabular-nums ${card.tone}`}
             >
               {card.value}
             </div>
@@ -226,8 +234,8 @@ export default function Dashboard() {
               {canAddTransaction && (
                 <button
                   type="button"
-                  onClick={() => setModalOpen(true)}
-                  className="mt-4 h-9 rounded-lg bg-fg px-4 text-sm font-medium text-bg hover:opacity-90"
+                  onClick={openTransactionModal}
+                  className="mt-4 h-11 rounded-lg bg-fg px-4 text-sm font-medium text-bg hover:opacity-90"
                 >
                   + Tambah Transaksi
                 </button>
@@ -282,7 +290,7 @@ export default function Dashboard() {
                       </div>
                     </div>
                     <div
-                      className={`shrink-0 text-sm font-medium tabular-nums ${
+                      className={`shrink-0 whitespace-nowrap text-[clamp(0.75rem,3.8vw,0.875rem)] font-medium tabular-nums ${
                         tx.type === "income"
                           ? "text-accent"
                           : tx.type === "expense"
@@ -305,7 +313,11 @@ export default function Dashboard() {
         </Section>
       </div>
 
-      <TransactionModal open={modalOpen} onClose={() => setModalOpen(false)} />
+      <TransactionModal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        returnFocusRef={modalTriggerRef}
+      />
     </div>
   );
 }

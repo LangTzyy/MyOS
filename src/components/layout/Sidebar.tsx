@@ -25,9 +25,9 @@ function Item({
       aria-label={label}
       className={({ isActive }) =>
         cn(
-          "group relative flex h-9 items-center gap-3 rounded-lg px-2.5 text-sm transition-colors",
+          "group relative flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
           isActive
-            ? "bg-elevated text-fg"
+            ? "bg-accent/15 font-semibold text-accent"
             : "text-sub hover:bg-elevated/60 hover:text-fg",
           collapsed && "justify-center",
         )
@@ -36,18 +36,18 @@ function Item({
       {({ isActive }) => (
         <>
           {isActive && (
-            <span className="absolute -left-3 h-4 w-0.5 rounded-full bg-accent" />
+            <span className="absolute -left-3 h-6 w-1 rounded-full bg-accent" />
           )}
           <Icon
-            size={17}
+            size={18}
             strokeWidth={1.75}
-            className={isActive ? "text-accent" : ""}
+            className={cn("shrink-0", isActive && "text-accent")}
           />
           {!collapsed && <span>{label}</span>}
           {collapsed && (
             <span
               role="tooltip"
-              className="pointer-events-none absolute left-full z-50 ml-3 whitespace-nowrap rounded-md border border-line bg-elevated px-2 py-1 text-xs opacity-0 shadow-lg transition-opacity group-hover:opacity-100"
+              className="pointer-events-none absolute left-full z-50 ml-3 whitespace-nowrap rounded-md border border-line bg-elevated px-2 py-1 text-xs opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
             >
               {label}
             </span>
@@ -76,20 +76,20 @@ export default function Sidebar({
   const userInitial = userLabel.charAt(0).toUpperCase();
 
   return (
-    <aside className="flex h-full flex-col border-r border-line bg-surface px-3 py-4">
+    <aside className="flex h-full flex-col overflow-y-auto border-r border-line bg-surface px-3 pt-[max(1rem,env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))]">
       <div
         className={cn(
-          "mb-6 flex items-center px-1",
+          "mb-8 flex items-center px-1",
           c ? "justify-center" : "justify-between",
         )}
       >
         <Logo compact={c} />
       </div>
-      <nav className="flex flex-1 flex-col gap-0.5" aria-label="Navigasi utama">
-        {mainNav.map((n) => (
+      <nav className="flex flex-1 flex-col gap-1" aria-label="Navigasi utama">
+        {!mobile && mainNav.map((n) => (
           <Item key={n.to} {...n} collapsed={c} onClick={onNavigate} />
         ))}
-        <div className="my-3 border-t border-line" />
+        {!mobile && <div className="my-4 border-t border-line" />}
         {secondaryNav.map((n) => (
           <Item key={n.to} {...n} collapsed={c} onClick={onNavigate} />
         ))}
@@ -115,7 +115,7 @@ export default function Sidebar({
             onClick={() => void signOut()}
             aria-label="Keluar"
             title="Keluar"
-            className="rounded-md p-1.5 text-muted hover:bg-elevated hover:text-fg"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-md text-muted hover:bg-elevated hover:text-fg"
           >
             <LogOut size={15} />
           </button>
@@ -124,7 +124,7 @@ export default function Sidebar({
           <button
             onClick={onToggle}
             aria-label="Ciutkan sidebar"
-            className="rounded-md p-1.5 text-muted hover:bg-elevated hover:text-fg"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-md text-muted hover:bg-elevated hover:text-fg"
           >
             <PanelLeftClose size={16} />
           </button>
@@ -134,7 +134,7 @@ export default function Sidebar({
         <button
           onClick={onToggle}
           aria-label="Luaskan sidebar"
-          className="mx-auto mt-2 rounded-md p-1.5 text-muted hover:bg-elevated hover:text-fg"
+          className="mx-auto mt-2 grid h-11 w-11 place-items-center rounded-md text-muted hover:bg-elevated hover:text-fg"
         >
           <PanelLeftOpen size={16} />
         </button>
@@ -145,7 +145,7 @@ export default function Sidebar({
           onClick={() => void signOut()}
           aria-label="Keluar"
           title="Keluar"
-          className="mx-auto mt-2 rounded-md p-1.5 text-muted hover:bg-elevated hover:text-fg"
+          className="mx-auto mt-2 grid h-11 w-11 place-items-center rounded-md text-muted hover:bg-elevated hover:text-fg"
         >
           <LogOut size={15} />
         </button>

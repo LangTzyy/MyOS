@@ -3,12 +3,14 @@ import { formatDateYYYYMMDD } from "../../lib/finance";
 import { formatRupiah, parseRupiah } from "../../lib/money";
 import { useTransactions } from "../../store/TransactionContext";
 import type { Transaction, TransactionType } from "../../types";
+import type { RefObject } from "react";
 
 interface Props {
   open: boolean;
   onClose: () => void;
   editing?: Transaction | null;
   defaultWalletId?: string;
+  returnFocusRef?: RefObject<HTMLElement | null>;
 }
 
 export default function TransactionModal({
@@ -16,6 +18,7 @@ export default function TransactionModal({
   onClose,
   editing,
   defaultWalletId,
+  returnFocusRef,
 }: Props) {
   const {
     wallets,
@@ -226,6 +229,7 @@ export default function TransactionModal({
       validate={validate}
       warning={getWarning}
       onSubmit={handleSubmit}
+      returnFocusRef={returnFocusRef}
     />
   );
 }

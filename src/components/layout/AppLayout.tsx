@@ -1,10 +1,65 @@
 import { useEffect, useState } from "react";
-import { Outlet, useLocation } from "react-router-dom";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
+import { MoreHorizontal } from "lucide-react";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
 import { useAuth } from "../../auth/AuthContext";
+import { mainNav } from "../../routes/nav";
 import { useTransactions } from "../../store/TransactionContext";
+
+function BottomNavigation({
+  onMore,
+  moreActive,
+  drawerOpen,
+}: {
+  onMore: () => void;
+  moreActive: boolean;
+  drawerOpen: boolean;
+}) {
+  return (
+    <nav
+      aria-label="Navigasi bawah"
+      className="mobile-bottom-navigation fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-surface/95 px-1 pt-1.5 backdrop-blur md:hidden"
+    >
+      {mainNav.map(({ to, label, icon: Icon }) => (
+        <NavLink
+          key={to}
+          to={to}
+          end
+          className={({ isActive }) =>
+            `flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 text-[10px] font-medium leading-tight transition-colors ${
+              isActive
+                ? "bg-accent/10 text-accent"
+                : "text-sub hover:text-fg"
+            }`
+          }
+        >
+          {({ isActive }) => (
+            <>
+              <Icon size={19} aria-hidden="true" />
+              <span className="max-w-full truncate">{label}</span>
+              {isActive && <span className="sr-only">(aktif)</span>}
+            </>
+          )}
+        </NavLink>
+      ))}
+      <button
+        type="button"
+        onClick={onMore}
+        aria-label="Lainnya"
+        aria-current={moreActive ? "page" : undefined}
+        aria-expanded={drawerOpen}
+        className={`flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 text-[10px] font-medium leading-tight transition-colors ${
+          moreActive ? "bg-accent/10 text-accent" : "text-sub hover:text-fg"
+        }`}
+      >
+        <MoreHorizontal size={19} aria-hidden="true" />
+        <span>Lainnya</span>
+      </button>
+    </nav>
+  );
+}
 
 export default function AppLayout() {
   const [collapsed, setCollapsed] = useState(
@@ -21,7 +76,7 @@ export default function AppLayout() {
     setDrawer(false);
   }, [pathname]);
   return (
-    <div className="flex h-dvh overflow-x-hidden">
+    <div className="flex h-dvh overflow-hidden">
       <div
         className={`hidden shrink-0 transition-[width] duration-200 md:block ${collapsed ? "w-[68px]" : "w-60"} max-lg:!w-[68px]`}
       >
@@ -65,7 +120,7 @@ export default function AppLayout() {
       </AnimatePresence>
       <div className="flex min-w-0 flex-1 flex-col overflow-y-auto">
         <Topbar onMenu={() => setDrawer(true)} />
-        <main className="mx-auto w-full max-w-6xl flex-1 px-3.5 py-5 sm:px-6 md:px-8 md:py-8">
+        <main className="mobile-page-content mx-auto w-full max-w-6xl flex-1 px-3.5 py-5 sm:px-6 md:px-8 md:py-8">
           {(authError || error) && (
             <div
               role="alert"
@@ -92,6 +147,11 @@ export default function AppLayout() {
           )}
         </main>
       </div>
+      <BottomNavigation
+        onMore={() => setDrawer(true)}
+        moreActive={drawer || pathname === "/pengaturan"}
+        drawerOpen={drawer}
+      />
     </div>
   );
 }

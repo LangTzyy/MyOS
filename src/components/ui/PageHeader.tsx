@@ -7,7 +7,7 @@ export default function PageHeader({
   title: string;
   sub: string;
   action?: string;
-  onAction?: () => void;
+  onAction?: (event: React.MouseEvent<HTMLButtonElement>) => void;
 }) {
   return (
     <header className="mb-5 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
@@ -21,7 +21,7 @@ export default function PageHeader({
         <button
           type="button"
           onClick={onAction}
-          className="h-10 w-full shrink-0 rounded-lg bg-fg px-3.5 text-sm font-medium text-bg transition-opacity hover:opacity-90 sm:h-9 sm:w-auto"
+          className="h-11 w-full shrink-0 rounded-lg bg-fg px-3.5 text-sm font-medium text-bg transition-opacity hover:opacity-90 sm:w-auto"
         >
           + {action}
         </button>

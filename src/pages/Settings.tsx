@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { CloudUpload, Trash2 } from "lucide-react";
 import CategoryManager from "../components/settings/CategoryManager";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
@@ -33,6 +33,7 @@ export default function Settings() {
   const [importing, setImporting] = useState(false);
   const [importCounts, setImportCounts] = useState<ImportCounts | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
+  const clearTriggerRef = useRef<HTMLElement | null>(null);
 
   const applyTheme = (next: Theme) => {
     setTheme(next);
@@ -108,7 +109,7 @@ export default function Settings() {
                 type="button"
                 onClick={() => applyTheme(value)}
                 className={cn(
-                  "rounded-md px-3 py-1 text-xs",
+                  "h-11 rounded-md px-4 text-xs",
                   theme === value ? "bg-elevated text-fg" : "text-muted",
                 )}
               >
@@ -128,7 +129,7 @@ export default function Settings() {
         </p>
         <div className="divide-y divide-line">
           <div className="flex flex-wrap items-center justify-between gap-3 py-3">
-            <div>
+            <div className="min-w-0 flex-1">
               <div className="text-sm">Impor data lokal ke cloud</div>
               <div className="text-xs text-muted">
                 Salin data dari localStorage ke akun Firestore Anda.
@@ -138,7 +139,7 @@ export default function Settings() {
               type="button"
               onClick={() => void handleImport()}
               disabled={!localDataAvailable || importing}
-              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-line px-3 text-xs font-medium hover:bg-elevated disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg border border-line px-3 text-xs font-medium hover:bg-elevated disabled:cursor-not-allowed disabled:opacity-50"
             >
               <CloudUpload size={13} />
               {importing ? "Mengimpor..." : "Impor data lokal ke cloud"}
@@ -155,7 +156,7 @@ export default function Settings() {
                 <button
                   type="button"
                   onClick={handleRemoveLocalData}
-                  className="h-8 rounded-lg border border-line px-3 text-xs font-medium hover:bg-elevated"
+                  className="h-11 rounded-lg border border-line px-3 text-xs font-medium hover:bg-elevated"
                 >
                   Hapus data lokal
                 </button>
@@ -163,7 +164,7 @@ export default function Settings() {
             </div>
           )}
           <div className="flex flex-wrap items-center justify-between gap-3 py-3">
-            <div>
+            <div className="min-w-0 flex-1">
               <div className="text-sm">Hapus Semua Data</div>
               <div className="text-xs text-muted">
                 Hapus seluruh dompet, kategori, dan transaksi di akun cloud.
@@ -171,8 +172,11 @@ export default function Settings() {
             </div>
             <button
               type="button"
-              onClick={() => setConfirmClear(true)}
-              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-red-500/30 bg-red-500/10 px-3 text-xs font-medium text-red-500 hover:bg-red-500/20"
+              onClick={(event) => {
+                clearTriggerRef.current = event.currentTarget;
+                setConfirmClear(true);
+              }}
+              className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg border border-red-500/30 bg-red-500/10 px-3 text-xs font-medium text-red-500 hover:bg-red-500/20"
             >
               <Trash2 size={13} />
               Hapus Semua Data
@@ -184,6 +188,7 @@ export default function Settings() {
       <ConfirmDialog
         open={confirmClear}
         onClose={() => setConfirmClear(false)}
+        returnFocusRef={clearTriggerRef}
         title="Hapus Semua Data"
         description="Seluruh dompet, kategori, dan transaksi di akun cloud akan dihapus permanen."
         confirmLabel="Ya, Hapus Semua"

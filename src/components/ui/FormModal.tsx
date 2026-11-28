@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
 
@@ -20,6 +20,7 @@ interface Props {
   title: string;
   fields: Field[] | ((values: Record<string, string>) => Field[]);
   submitLabel: string;
+  returnFocusRef?: React.RefObject<HTMLElement | null>;
   onSubmit: (
     v: Record<string, string>,
   ) =>
@@ -36,7 +37,7 @@ interface Props {
 }
 
 const cls =
-  "w-full rounded-lg border border-line bg-bg px-3 py-2 text-base outline-none placeholder:text-muted focus:border-accent sm:text-sm";
+  "min-h-11 w-full rounded-lg border border-line bg-bg px-3 py-2 text-base outline-none placeholder:text-muted focus:border-accent sm:text-sm";
 
 export default function FormModal({
   open,
@@ -44,6 +45,7 @@ export default function FormModal({
   title,
   fields,
   submitLabel,
+  returnFocusRef,
   onSubmit,
   validate,
   warning,
@@ -71,6 +73,16 @@ export default function FormModal({
   const [v, setV] = useState<Record<string, string>>(resolveInitial);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
+  const wasOpen = useRef(false);
+
+  useEffect(() => {
+    if (open) {
+      wasOpen.current = true;
+    } else if (wasOpen.current) {
+      wasOpen.current = false;
+      returnFocusRef?.current?.focus();
+    }
+  }, [open, returnFocusRef]);
 
   useEffect(() => {
     if (open) {
@@ -171,103 +183,105 @@ export default function FormModal({
           <motion.form
             noValidate
             onSubmit={handleSubmit}
-            className="relative max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-2xl border border-line bg-surface p-5 shadow-2xl sm:rounded-2xl"
+            className="safe-sheet-bottom relative flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl border border-line bg-surface p-5 shadow-2xl sm:rounded-2xl sm:pb-5"
             initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 24 }}
             transition={{ duration: 0.16 }}
           >
-            <div className="mb-4 flex items-center justify-between">
+            <div className="mb-4 flex shrink-0 items-center justify-between">
               <h2 className="font-medium">{title}</h2>
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="Tutup"
-                className="rounded-md p-1.5 text-muted hover:bg-elevated hover:text-fg"
+                className="grid h-11 w-11 place-items-center rounded-md text-muted hover:bg-elevated hover:text-fg"
               >
                 <X size={16} />
               </button>
             </div>
-            {errors._form && (
-              <div
-                role="alert"
-                className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-400"
-              >
-                {errors._form}
-              </div>
-            )}
-            {(() => {
-              const warningMsg = warning?.(v);
-              return warningMsg ? (
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+              {errors._form && (
                 <div
-                  role="status"
-                  className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-500"
+                  role="alert"
+                  className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-400"
                 >
-                  {warningMsg}
+                  {errors._form}
                 </div>
-              ) : null;
-            })()}
-            <div className="space-y-4">
-              {activeFields.map((f, i) => (
-                <label key={f.name} className="block text-sm">
-                  <span className="mb-1.5 block text-xs text-sub">
-                    {f.label}
-                    {f.required && " *"}
-                  </span>
-                  {f.type === "textarea" ? (
-                    <textarea
-                      rows={3}
-                      className={cls}
-                      required={f.required}
-                      placeholder={f.placeholder}
-                      value={v[f.name] ?? ""}
-                      onChange={(e) => set(f.name, e.target.value)}
-                    />
-                  ) : f.type === "select" ? (
-                    <select
-                      className={cls}
-                      value={v[f.name] ?? ""}
-                      onChange={(e) => set(f.name, e.target.value)}
-                    >
-                      {(f.options ?? []).map(([val, l]) => (
-                        <option key={val} value={val}>
-                          {l}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <input
-                      autoFocus={i === 0}
-                      type={f.type ?? "text"}
-                      inputMode={f.inputMode}
-                      className={cls}
-                      required={f.required}
-                      placeholder={f.placeholder}
-                      value={v[f.name] ?? ""}
-                      onChange={(e) => set(f.name, e.target.value)}
-                    />
-                  )}
-                  {errors[f.name] && (
-                    <span className="mt-1 block text-xs text-red-400">
-                      {errors[f.name]}
+              )}
+              {(() => {
+                const warningMsg = warning?.(v);
+                return warningMsg ? (
+                  <div
+                    role="status"
+                    className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-500"
+                  >
+                    {warningMsg}
+                  </div>
+                ) : null;
+              })()}
+              <div className="space-y-4">
+                {activeFields.map((f, i) => (
+                  <label key={f.name} className="block text-sm">
+                    <span className="mb-1.5 block text-xs text-sub">
+                      {f.label}
+                      {f.required && " *"}
                     </span>
-                  )}
-                </label>
-              ))}
+                    {f.type === "textarea" ? (
+                      <textarea
+                        rows={3}
+                        className={cls}
+                        required={f.required}
+                        placeholder={f.placeholder}
+                        value={v[f.name] ?? ""}
+                        onChange={(e) => set(f.name, e.target.value)}
+                      />
+                    ) : f.type === "select" ? (
+                      <select
+                        className={cls}
+                        value={v[f.name] ?? ""}
+                        onChange={(e) => set(f.name, e.target.value)}
+                      >
+                        {(f.options ?? []).map(([val, l]) => (
+                          <option key={val} value={val}>
+                            {l}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        autoFocus={i === 0}
+                        type={f.type ?? "text"}
+                        inputMode={f.inputMode}
+                        className={cls}
+                        required={f.required}
+                        placeholder={f.placeholder}
+                        value={v[f.name] ?? ""}
+                        onChange={(e) => set(f.name, e.target.value)}
+                      />
+                    )}
+                    {errors[f.name] && (
+                      <span className="mt-1 block text-xs text-red-400">
+                        {errors[f.name]}
+                      </span>
+                    )}
+                  </label>
+                ))}
+              </div>
             </div>
-            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <div className="mt-4 flex shrink-0 flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">
               <button
                 type="button"
                 onClick={onClose}
                 disabled={submitting}
-                className="h-10 w-full rounded-lg border border-line px-3.5 text-sm hover:bg-elevated sm:h-9 sm:w-auto"
+                className="h-11 w-full rounded-lg border border-line px-3.5 text-sm hover:bg-elevated sm:w-auto"
               >
                 Batal
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className="h-10 w-full rounded-lg bg-fg px-3.5 text-sm font-medium text-bg hover:opacity-90 disabled:cursor-wait disabled:opacity-60 sm:h-9 sm:w-auto"
+                className="h-11 w-full rounded-lg bg-fg px-3.5 text-sm font-medium text-bg hover:opacity-90 disabled:cursor-wait disabled:opacity-60 sm:w-auto"
               >
                 {submitting ? "Menyimpan..." : submitLabel}
               </button>

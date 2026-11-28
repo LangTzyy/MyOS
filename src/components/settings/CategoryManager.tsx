@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Pencil, Plus, Tag, Trash2 } from "lucide-react";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import FormModal, { type Field } from "../ui/FormModal";
@@ -24,18 +24,29 @@ export default function CategoryManager() {
   const [editing, setEditing] = useState<Category | null>(null);
   const [deleting, setDeleting] = useState<Category | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const modalTriggerRef = useRef<HTMLElement | null>(null);
+  const deleteTriggerRef = useRef<HTMLElement | null>(null);
 
-  const openCreate = () => {
+  const openCreate = (event: React.MouseEvent<HTMLButtonElement>) => {
+    modalTriggerRef.current = event.currentTarget;
     setEditing(null);
     setModalOpen(true);
   };
 
-  const openEdit = (cat: Category) => {
+  const openEdit = (
+    cat: Category,
+    event: React.MouseEvent<HTMLButtonElement>,
+  ) => {
+    modalTriggerRef.current = event.currentTarget;
     setEditing(cat);
     setModalOpen(true);
   };
 
-  const openDelete = (cat: Category) => {
+  const openDelete = (
+    cat: Category,
+    event: React.MouseEvent<HTMLButtonElement>,
+  ) => {
+    deleteTriggerRef.current = event.currentTarget;
     setDeleteError(
       isCategoryUsed(cat.id, transactions)
         ? `Kategori "${cat.name}" tidak dapat dihapus karena masih dipakai oleh transaksi.`
@@ -122,17 +133,17 @@ export default function CategoryManager() {
               <div className="flex shrink-0 items-center gap-1">
                 <button
                   type="button"
-                  onClick={() => openEdit(cat)}
+                  onClick={(event) => openEdit(cat, event)}
                   aria-label={`Ubah kategori ${cat.name}`}
-                  className="rounded-md p-1.5 text-muted hover:bg-elevated hover:text-fg"
+                  className="grid h-11 w-11 place-items-center rounded-md text-muted hover:bg-elevated hover:text-fg"
                 >
                   <Pencil size={14} />
                 </button>
                 <button
                   type="button"
-                  onClick={() => openDelete(cat)}
+                  onClick={(event) => openDelete(cat, event)}
                   aria-label={`Hapus kategori ${cat.name}`}
-                  className="rounded-md p-1.5 text-muted hover:bg-elevated hover:text-red-500"
+                  className="grid h-11 w-11 place-items-center rounded-md text-muted hover:bg-elevated hover:text-red-500"
                 >
                   <Trash2 size={14} />
                 </button>
@@ -156,7 +167,7 @@ export default function CategoryManager() {
         <button
           type="button"
           onClick={openCreate}
-          className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-fg px-3 text-xs font-medium text-bg hover:opacity-90"
+          className="flex h-11 shrink-0 items-center gap-1.5 rounded-lg bg-fg px-3 text-xs font-medium text-bg hover:opacity-90"
         >
           <Plus size={14} />
           Tambah Kategori
@@ -185,11 +196,13 @@ export default function CategoryManager() {
         submitLabel={editing ? "Simpan Perubahan" : "Simpan Kategori"}
         fields={fields}
         onSubmit={handleSubmit}
+        returnFocusRef={modalTriggerRef}
       />
 
       <ConfirmDialog
         open={Boolean(deleting)}
         onClose={() => setDeleting(null)}
+        returnFocusRef={deleteTriggerRef}
         title="Hapus Kategori"
         description={
           deleting
