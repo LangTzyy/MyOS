@@ -28,23 +28,12 @@ body {
 #root {
   min-height: 100dvh;
 }
-.mobile-page-content {
-  padding-bottom: calc(6rem + env(safe-area-inset-bottom));
-}
-.mobile-bottom-navigation {
-  padding-bottom: calc(0.5rem + env(safe-area-inset-bottom));
-}
 .safe-sheet-bottom {
   padding-bottom: calc(1.25rem + env(safe-area-inset-bottom));
 }
 @media (min-width: 640px) {
   .safe-sheet-bottom {
     padding-bottom: 1.25rem;
-  }
-}
-@media (min-width: 768px) {
-  .mobile-page-content {
-    padding-bottom: 2rem;
   }
 }
 .light .text-red-500,

@@ -1,126 +1,84 @@
 import { useEffect, useState } from "react";
-import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { Outlet, useLocation } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { MoreHorizontal } from "lucide-react";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
 import { useAuth } from "../../auth/AuthContext";
-import { mainNav } from "../../routes/nav";
 import { useTransactions } from "../../store/TransactionContext";
 
-function BottomNavigation({
-  onMore,
-  moreActive,
-  drawerOpen,
-}: {
-  onMore: () => void;
-  moreActive: boolean;
-  drawerOpen: boolean;
-}) {
-  return (
-    <nav
-      aria-label="Navigasi bawah"
-      className="mobile-bottom-navigation fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-surface/95 px-1 pt-1.5 backdrop-blur md:hidden"
-    >
-      {mainNav.map(({ to, label, icon: Icon }) => (
-        <NavLink
-          key={to}
-          to={to}
-          end
-          className={({ isActive }) =>
-            `flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 text-[10px] font-medium leading-tight transition-colors ${
-              isActive
-                ? "bg-accent/10 text-accent"
-                : "text-sub hover:text-fg"
-            }`
-          }
-        >
-          {({ isActive }) => (
-            <>
-              <Icon size={19} aria-hidden="true" />
-              <span className="max-w-full truncate">{label}</span>
-              {isActive && <span className="sr-only">(aktif)</span>}
-            </>
-          )}
-        </NavLink>
-      ))}
-      <button
-        type="button"
-        onClick={onMore}
-        aria-label="Lainnya"
-        aria-current={moreActive ? "page" : undefined}
-        aria-expanded={drawerOpen}
-        className={`flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 text-[10px] font-medium leading-tight transition-colors ${
-          moreActive ? "bg-accent/10 text-accent" : "text-sub hover:text-fg"
-        }`}
-      >
-        <MoreHorizontal size={19} aria-hidden="true" />
-        <span>Lainnya</span>
-      </button>
-    </nav>
-  );
+const SIDEBAR_STORAGE_KEY = "myos:sidebar";
+
+function initialCollapsedState() {
+  const saved = localStorage.getItem(SIDEBAR_STORAGE_KEY);
+  if (saved !== null) return saved === "1";
+  return !window.matchMedia("(min-width: 1024px)").matches;
 }
 
 export default function AppLayout() {
-  const [collapsed, setCollapsed] = useState(
-    () => localStorage.getItem("myfinance:sidebar") === "1",
+  const [collapsed, setCollapsed] = useState(initialCollapsedState);
+  const [hasPreference, setHasPreference] = useState(
+    () => localStorage.getItem(SIDEBAR_STORAGE_KEY) !== null,
   );
-  const [drawer, setDrawer] = useState(false);
+  const [narrowViewport, setNarrowViewport] = useState(
+    () => window.innerWidth < 1024,
+  );
   const { pathname } = useLocation();
   const { error: authError } = useAuth();
   const { loading, error } = useTransactions();
+  const expandedOverlay = narrowViewport && !collapsed;
+
   useEffect(() => {
-    localStorage.setItem("myfinance:sidebar", collapsed ? "1" : "0");
-  }, [collapsed]);
+    if (hasPreference) {
+      localStorage.setItem(SIDEBAR_STORAGE_KEY, collapsed ? "1" : "0");
+    }
+  }, [collapsed, hasPreference]);
+
   useEffect(() => {
-    setDrawer(false);
-  }, [pathname]);
+    const updateViewport = () => {
+      setNarrowViewport(window.innerWidth < 1024);
+      if (!hasPreference) {
+        setCollapsed(!window.matchMedia("(min-width: 1024px)").matches);
+      }
+    };
+    window.addEventListener("resize", updateViewport);
+    return () => window.removeEventListener("resize", updateViewport);
+  }, [hasPreference]);
+
+  const toggleSidebar = () => {
+    setHasPreference(true);
+    setCollapsed((value) => !value);
+  };
+
   return (
     <div className="flex h-dvh overflow-hidden">
       <div
-        className={`hidden shrink-0 transition-[width] duration-200 md:block ${collapsed ? "w-[68px]" : "w-60"} max-lg:!w-[68px]`}
+        className={`relative z-20 shrink-0 ${collapsed ? "w-16 lg:w-16" : "w-16 lg:w-60"}`}
       >
-        <div className="hidden h-full lg:block">
-          <Sidebar
-            collapsed={collapsed}
-            onToggle={() => setCollapsed((v) => !v)}
-          />
-        </div>
-        <div className="h-full lg:hidden">
-          <Sidebar collapsed />
-        </div>
+        <Sidebar
+          collapsed={collapsed}
+          onToggle={toggleSidebar}
+          onNavigate={() => {
+            if (narrowViewport) setCollapsed(true);
+          }}
+        />
       </div>
       <AnimatePresence>
-        {drawer && (
-          <>
-            <motion.div
-              key="bd"
-              className="fixed inset-0 z-40 bg-black/60 md:hidden"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setDrawer(false)}
-            />
-            <motion.div
-              key="dr"
-              className="fixed inset-y-0 left-0 z-50 w-64 md:hidden"
-              initial={{ x: -260 }}
-              animate={{ x: 0 }}
-              exit={{ x: -260 }}
-              transition={{ duration: 0.18 }}
-            >
-              <Sidebar
-                collapsed={false}
-                mobile
-                onNavigate={() => setDrawer(false)}
-              />
-            </motion.div>
-          </>
+        {expandedOverlay && (
+          <motion.button
+            type="button"
+            key="sidebar-overlay"
+            aria-label="Tutup sidebar"
+            className="fixed inset-0 z-10 bg-black/40 lg:hidden"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setCollapsed(true)}
+          />
         )}
       </AnimatePresence>
       <div className="flex min-w-0 flex-1 flex-col overflow-y-auto">
-        <Topbar onMenu={() => setDrawer(true)} />
-        <main className="mobile-page-content mx-auto w-full max-w-6xl flex-1 px-3.5 py-5 sm:px-6 md:px-8 md:py-8">
+        <Topbar />
+        <main className="mx-auto w-full max-w-6xl flex-1 px-3.5 py-5 sm:px-6 md:px-8 md:py-8">
           {(authError || error) && (
             <div
               role="alert"
@@ -147,11 +105,6 @@ export default function AppLayout() {
           )}
         </main>
       </div>
-      <BottomNavigation
-        onMore={() => setDrawer(true)}
-        moreActive={drawer || pathname === "/pengaturan"}
-        drawerOpen={drawer}
-      />
     </div>
   );
 }
