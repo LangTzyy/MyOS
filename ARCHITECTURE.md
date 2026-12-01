@@ -46,7 +46,7 @@ main.tsx
                 ├── /login -> Login.tsx
                 └── ProtectedRoute
                      └── TransactionProvider (onSnapshot per koleksi)
-                          └── AppLayout (Sidebar + Topbar + Outlet)
+                          └── AppLayout (sidebar tunggal + Topbar + Outlet)
                                 ├── /dashboard   -> Dashboard.tsx
                                 ├── /transaksi   -> Transactions.tsx (+ TransactionModal)
                                 ├── /dompet      -> Wallets.tsx
@@ -81,9 +81,9 @@ Prinsip utama:
 | `src/lib/money.ts` | `formatRupiah()` (tanpa desimal, locale `id-ID`) dan `parseRupiah()` |
 | `src/lib/finance.ts` | Kalkulasi saldo, ringkasan periode, daftar bulan, serta cek pemakaian dompet/kategori |
 | `src/lib/icons.tsx` | Peta ikon Lucide (`ICON_MAP`), opsi pilihan ikon/warna, dan komponen `<DynamicIcon />` |
-| `src/components/layout/AppLayout.tsx` | Shell responsif (sidebar collapsible desktop, drawer mobile, sticky topbar, transisi halaman) |
-| `src/components/layout/Sidebar.tsx` | Navigasi kiri, logo, footer profil, tombol collapse/expand |
-| `src/components/layout/Topbar.tsx` | Tombol menu mobile, breadcrumb dinamis, dan area akun |
+| `src/components/layout/AppLayout.tsx` | Shell aplikasi: satu sidebar responsif, topbar, status loading/error, dan transisi halaman |
+| `src/components/layout/Sidebar.tsx` | Navigasi kiri yang selalu tersedia, logo, profil, menu utama/sekunder, dan kontrol ciut/lebarkan |
+| `src/components/layout/Topbar.tsx` | Breadcrumb dinamis dan avatar akun; tidak merender tombol hamburger |
 | `src/components/layout/Logo.tsx` | SVG monogram `M` + teks `APP_NAME` dan `APP_TAGLINE` |
 | `src/components/ui/PageHeader.tsx` | Header halaman seragam (judul, subjudul, tombol aksi opsional) |
 | `src/components/ui/Section.tsx` | Kontainer kartu section dengan judul dan slot aksi opsional |
@@ -168,7 +168,7 @@ setiap subkoleksi dan membersihkan ketiganya melalui fungsi unsubscribe.
 
 ### Kunci `localStorage`
 - `"myfinance:data"`: hanya dipakai untuk membaca dan mengimpor data versi lokal yang sudah ada. Data tidak dihapus otomatis; pengguna dapat menghapusnya setelah impor berhasil.
-- `"myfinance:sidebar"`: menyimpan status *collapsed* sidebar desktop (`"1"` / `"0"`).
+- `"myos:sidebar"`: menyimpan status sidebar (`"1"` untuk ramping/ciut, `"0"` untuk lebar). Key ini baru ditulis setelah pengguna mengubah mode; sebelum ada pilihan, mode awal mengikuti lebar layar.
 
 ---
 
@@ -178,9 +178,17 @@ setiap subkoleksi dan membersihkan ketiganya melalui fungsi unsubscribe.
 - Rute aktif: `/dashboard`, `/transaksi`, `/dompet`, `/laporan`, `/pengaturan`.
 - Halaman **Dompet** menautkan setiap kartu ke `/transaksi?dompet=<walletId>`. Halaman **Transaksi** membaca query param `dompet` untuk memfilter daftar transaksi dompet tersebut secara otomatis, dan menyinkronkan perubahan filter dompet dengan URL.
 
+### Shell dan Navigasi Responsif
+- Aplikasi memakai satu sidebar kiri pada seluruh ukuran layar. Tidak ada bottom tab bar, hamburger, atau drawer navigasi.
+- Lebar sidebar lebar adalah 240 px dan mode ramping 64 px. Pada layar mulai 1024 px, mode awal lebar; di bawah 1024 px, mode awal ramping. Bila belum ada preferensi tersimpan, perubahan ukuran layar menyesuaikan mode awal tersebut.
+- Di bawah 1024 px, sidebar ramping tetap mengambil ruang 64 px di layout. Ketika dilebarkan, sidebar tampil tetap di atas konten dengan overlay gelap; memilih menu atau overlay menutupnya kembali ke mode ramping tanpa menggeser konten.
+- Tombol ciut/lebarkan berada di bagian atas sidebar. Mode ramping menampilkan ikon menu dengan `title` sebagai tooltip. Menu diambil dari `mainNav` dan `secondaryNav` pada `src/routes/nav.ts`; menu sekunder diletakkan di bagian bawah daftar dan halaman aktif ditandai oleh `NavLink`.
+- Sidebar dan halaman menggunakan token tema dari `src/index.css`. Modal berbentuk bottom sheet mempertahankan padding safe-area agar konten aksi tidak masuk ke area sistem perangkat.
+
 ### Komponen UI Reusable
 - **`FormModal`**: Mendukung `fields` statis maupun fungsi `(values) => Field[]`, `visible` per field, `onFieldChange` (untuk menyinkronkan nilai field dependen seperti mengganti `categoryId`/`toWalletId` saat `type` berubah), `validate` (error inline per field atau `_form`), dan `warning` (banner peringatan non-blocking).
 - **`ConfirmDialog`**: Digunakan untuk konfirmasi hapus; mendukung alasan pemblokiran, operasi async, serta keyword `HAPUS` pada penghapusan semua data.
+- **Shell navigasi**: `AppLayout` mengatur sidebar, topbar, konten rute, dan overlay sidebar pada layar sempit. `Sidebar` mengatur tampilan ramping/lebar dan menutup kembali setelah navigasi pada layar sempit.
 - **Tema**: Menggunakan CSS variables RGB triplets (`--bg`, `--surface`, `--elevated`, `--line`, `--fg`, `--sub`, `--muted`, `--accent`) sehingga seluruh komponen Tailwind maupun chart Recharts (`stroke="rgb(var(--line))"`, `fill="rgb(var(--accent))"`, dll.) beradaptasi otomatis antara mode Gelap dan Terang.
 
 ---
