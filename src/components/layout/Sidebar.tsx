@@ -12,19 +12,16 @@ function Item({
   label,
   icon: Icon,
   collapsed,
-  onClick,
 }: {
   to: string;
   label: string;
   icon: ElementType;
   collapsed: boolean;
-  onClick: () => void;
 }) {
   return (
     <NavLink
       to={to}
       end
-      onClick={onClick}
       title={collapsed ? label : undefined}
       aria-label={label}
       className={({ isActive }) =>
@@ -58,10 +55,9 @@ function Item({
 interface Props {
   collapsed: boolean;
   onToggle: () => void;
-  onNavigate: () => void;
 }
 
-export default function Sidebar({ collapsed, onToggle, onNavigate }: Props) {
+export default function Sidebar({ collapsed, onToggle }: Props) {
   const { user, signOut } = useAuth();
   const userLabel = user?.displayName || user?.email || "Pengguna";
   const userInitial = userLabel.charAt(0).toUpperCase();
@@ -111,7 +107,6 @@ export default function Sidebar({ collapsed, onToggle, onNavigate }: Props) {
             key={item.to}
             {...item}
             collapsed={collapsed}
-            onClick={onNavigate}
           />
         ))}
         <div className="my-3 mt-auto border-t border-line" />
@@ -120,7 +115,6 @@ export default function Sidebar({ collapsed, onToggle, onNavigate }: Props) {
             key={item.to}
             {...item}
             collapsed={collapsed}
-            onClick={onNavigate}
           />
         ))}
       </nav>

@@ -104,7 +104,7 @@ export default function Dashboard() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       <PageHeader
         title="Dashboard"
         sub={`Ringkasan saldo & arus kas · ${formatMonthLabel(currentPeriod)}`}
@@ -134,15 +134,15 @@ export default function Dashboard() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
         {cards.map((card) => (
           <div
             key={card.label}
-            className="rounded-xl border border-line bg-surface p-4 transition-colors hover:border-muted/40"
+            className="min-w-0 rounded-xl border border-line bg-surface p-3 transition-colors hover:border-muted/40 sm:p-4"
           >
-            <div className="flex items-center justify-between text-muted">
-              <span className="text-xs">{card.label}</span>
-              <card.icon size={15} />
+            <div className="flex min-w-0 items-center justify-between gap-1.5 text-muted">
+              <span className="min-w-0 truncate text-[11px] sm:text-xs">{card.label}</span>
+              <card.icon size={15} className="shrink-0" aria-hidden="true" />
             </div>
             <div
               className={`mt-2.5 max-w-full truncate whitespace-nowrap text-[clamp(1rem,5vw,1.25rem)] font-semibold tracking-tight tabular-nums ${card.tone}`}
@@ -179,7 +179,7 @@ export default function Dashboard() {
                   <li key={w.id}>
                     <Link
                       to={`/transaksi?dompet=${w.id}`}
-                      className="flex items-center justify-between gap-3 py-3 text-sm transition-colors hover:text-accent"
+                      className="flex min-h-14 items-center justify-between gap-3 py-3 text-sm transition-colors hover:text-accent"
                     >
                       <div className="flex min-w-0 items-center gap-2.5">
                         <span
@@ -242,7 +242,7 @@ export default function Dashboard() {
               )}
             </div>
           ) : (
-            <ul className="-my-1 divide-y divide-line">
+            <ul className="-my-1 space-y-2">
               {recentTransactions.map((tx) => {
                 const cat = tx.categoryId
                   ? categoryMap.get(tx.categoryId)
@@ -255,7 +255,7 @@ export default function Dashboard() {
                 return (
                   <li
                     key={tx.id}
-                    className="flex items-center justify-between gap-3 py-3"
+                    className="flex min-w-0 items-center justify-between gap-3 rounded-lg bg-elevated/40 px-3 py-3"
                   >
                     <div className="flex min-w-0 items-center gap-3">
                       <span

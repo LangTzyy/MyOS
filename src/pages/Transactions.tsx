@@ -170,7 +170,7 @@ export default function Transactions() {
   const canAddTransaction = wallets.length > 0 && categories.length > 0;
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       <PageHeader
         title="Transaksi"
         sub="Catat pemasukan, pengeluaran, dan transfer antar dompet."
@@ -231,7 +231,7 @@ export default function Transactions() {
           onClick={() => setFiltersOpen((open) => !open)}
           aria-expanded={filtersOpen}
           aria-controls="transaction-filters"
-          className="flex h-11 w-full items-center justify-between rounded-lg px-2 text-sm font-medium text-fg hover:bg-elevated md:hidden"
+          className="flex h-11 w-full items-center justify-between rounded-lg px-2 text-sm font-medium text-fg hover:bg-elevated lg:hidden"
         >
           <span className="inline-flex items-center gap-2">
             <Filter size={16} aria-hidden="true" />
@@ -250,7 +250,7 @@ export default function Transactions() {
         </button>
         <div
           id="transaction-filters"
-          className={`gap-3 ${filtersOpen ? "grid" : "hidden"} md:grid md:grid-cols-2 lg:grid-cols-6`}
+          className={`gap-3 ${filtersOpen ? "grid" : "hidden"} lg:grid lg:grid-cols-6`}
         >
           <label className="relative flex items-center lg:col-span-2">
             <Search size={15} className="absolute left-3 text-muted" />
@@ -260,14 +260,14 @@ export default function Transactions() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Cari deskripsi, kategori, atau dompet…"
               aria-label="Cari transaksi"
-              className="h-11 w-full rounded-lg border border-line bg-bg pl-9 pr-3 text-base outline-none placeholder:text-muted focus:border-accent sm:text-sm"
+              className="h-11 w-full rounded-lg border border-line bg-bg pl-9 pr-3 text-base outline-none placeholder:text-muted focus:border-accent"
             />
           </label>
           <select
             aria-label="Filter bulan"
             value={period}
             onChange={(e) => setPeriod(e.target.value)}
-            className="h-11 min-w-0 rounded-lg border border-line bg-bg px-3 text-base outline-none focus:border-accent sm:text-sm"
+            className="h-11 min-w-0 rounded-lg border border-line bg-bg px-3 text-base outline-none focus:border-accent"
           >
             <option value="ALL">Semua Bulan</option>
             {periods.map((p) => (
@@ -280,7 +280,7 @@ export default function Transactions() {
             aria-label="Filter dompet"
             value={walletFilter}
             onChange={(e) => handleWalletFilterChange(e.target.value)}
-            className="h-11 min-w-0 rounded-lg border border-line bg-bg px-3 text-base outline-none focus:border-accent sm:text-sm"
+            className="h-11 min-w-0 rounded-lg border border-line bg-bg px-3 text-base outline-none focus:border-accent"
           >
             <option value="ALL">Semua Dompet</option>
             {wallets.map((w) => (
@@ -294,7 +294,7 @@ export default function Transactions() {
               aria-label="Filter tipe"
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value)}
-              className="h-11 min-w-0 flex-1 rounded-lg border border-line bg-bg px-3 text-base outline-none focus:border-accent sm:text-sm"
+              className="h-11 min-w-0 flex-1 rounded-lg border border-line bg-bg px-3 text-base outline-none focus:border-accent"
             >
               <option value="ALL">Semua Tipe</option>
               <option value="income">Pemasukan</option>
@@ -305,7 +305,7 @@ export default function Transactions() {
               aria-label="Filter kategori"
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
-              className="h-11 min-w-0 flex-1 rounded-lg border border-line bg-bg px-3 text-base outline-none focus:border-accent sm:text-sm"
+              className="h-11 min-w-0 flex-1 rounded-lg border border-line bg-bg px-3 text-base outline-none focus:border-accent"
             >
               <option value="ALL">Semua Kategori</option>
               {categories.map((c) => (
@@ -368,7 +368,7 @@ export default function Transactions() {
         </div>
       ) : (
         <div className="overflow-hidden rounded-xl border border-line bg-surface">
-          <div className="hidden overflow-x-auto md:block">
+          <div className="hidden overflow-x-auto lg:block">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-line text-xs text-muted">
                 <tr>
@@ -482,7 +482,7 @@ export default function Transactions() {
             </table>
           </div>
 
-          <ul className="divide-y divide-line md:hidden">
+          <ul className="divide-y divide-line lg:hidden">
             {filtered.map((tx) => {
               const cat = tx.categoryId
                 ? categoryMap.get(tx.categoryId)
@@ -498,10 +498,25 @@ export default function Transactions() {
                     <span className="shrink-0 whitespace-nowrap text-xs text-sub tabular-nums">
                       {formatDisplayDate(tx.date)}
                     </span>
-                    <span className="min-w-0 truncate rounded-md bg-elevated px-2 py-1 text-xs text-sub">
-                      {tx.type === "transfer"
-                        ? "Transfer"
-                        : cat?.name ?? TYPE_LABEL[tx.type]}
+                    <span className="inline-flex min-w-0 max-w-[60%] items-center gap-1.5 truncate rounded-md bg-elevated px-2 py-1 text-xs text-sub">
+                      <span
+                        className="grid h-5 w-5 shrink-0 place-items-center rounded bg-surface"
+                        style={{
+                          color:
+                            tx.type === "transfer" ? undefined : cat?.color,
+                        }}
+                      >
+                        {tx.type === "transfer" ? (
+                          <ArrowLeftRight size={12} aria-hidden="true" />
+                        ) : (
+                          <DynamicIcon name={cat?.icon} size={12} />
+                        )}
+                      </span>
+                      <span className="truncate">
+                        {tx.type === "transfer"
+                          ? "Transfer"
+                          : cat?.name ?? TYPE_LABEL[tx.type]}
+                      </span>
                     </span>
                   </div>
                   <div className="mt-2 flex min-w-0 items-start justify-between gap-2">

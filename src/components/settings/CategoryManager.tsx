@@ -157,8 +157,8 @@ export default function CategoryManager() {
 
   return (
     <section className="rounded-xl border border-line bg-surface p-5">
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <div>
+      <div className="mb-4 flex flex-col items-stretch justify-between gap-3 sm:flex-row sm:items-center">
+        <div className="min-w-0">
           <h2 className="text-sm font-medium">Kategori Transaksi</h2>
           <p className="mt-0.5 text-xs text-muted">
             Kelola kategori pemasukan dan pengeluaran.
@@ -167,7 +167,7 @@ export default function CategoryManager() {
         <button
           type="button"
           onClick={openCreate}
-          className="flex h-11 shrink-0 items-center gap-1.5 rounded-lg bg-fg px-3 text-xs font-medium text-bg hover:opacity-90"
+          className="flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-fg px-3 text-xs font-medium text-bg hover:opacity-90 sm:w-auto"
         >
           <Plus size={14} />
           Tambah Kategori
@@ -183,7 +183,7 @@ export default function CategoryManager() {
           </p>
         </div>
       ) : (
-        <div className="grid gap-5 md:grid-cols-2">
+        <div className="grid gap-5 lg:grid-cols-2">
           {renderGroup("Pengeluaran", expenseCategories)}
           {renderGroup("Pemasukan", incomeCategories)}
         </div>

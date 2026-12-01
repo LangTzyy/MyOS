@@ -37,7 +37,7 @@ interface Props {
 }
 
 const cls =
-  "min-h-11 w-full rounded-lg border border-line bg-bg px-3 py-2 text-base outline-none placeholder:text-muted focus:border-accent sm:text-sm";
+  "min-h-11 w-full rounded-lg border border-line bg-bg px-3 py-2 text-base outline-none placeholder:text-muted focus:border-accent";
 
 export default function FormModal({
   open,
@@ -221,7 +221,7 @@ export default function FormModal({
                 ) : null;
               })()}
               <div className="space-y-4">
-                {activeFields.map((f, i) => (
+                {activeFields.map((f) => (
                   <label key={f.name} className="block text-sm">
                     <span className="mb-1.5 block text-xs text-sub">
                       {f.label}
@@ -250,7 +250,6 @@ export default function FormModal({
                       </select>
                     ) : (
                       <input
-                        autoFocus={i === 0}
                         type={f.type ?? "text"}
                         inputMode={f.inputMode}
                         className={cls}

@@ -144,7 +144,7 @@ export default function Wallets() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       <PageHeader
         title="Dompet"
         sub="Pantau posisi uang tunai dan rekening bank Anda."
@@ -196,7 +196,7 @@ export default function Wallets() {
             return (
               <div
                 key={w.id}
-                className="group flex flex-col justify-between rounded-xl border border-line bg-surface p-5 transition-colors hover:border-accent/50"
+                className="group flex min-w-0 flex-col justify-between rounded-xl border border-line bg-surface p-4 transition-colors hover:border-accent/50 sm:p-5"
               >
                 <div className="flex items-start justify-between gap-3">
                   <Link

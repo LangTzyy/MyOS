@@ -33,7 +33,7 @@ export default function Reports() {
   );
 
   useEffect(() => {
-    const mediaQuery = window.matchMedia("(max-width: 639px)");
+    const mediaQuery = window.matchMedia("(max-width: 1023px)");
     const updateViewport = () => setIsMobile(mediaQuery.matches);
     updateViewport();
     mediaQuery.addEventListener("change", updateViewport);
@@ -96,7 +96,7 @@ export default function Reports() {
   }, [transactions, selectedPeriod, categoryMap]);
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       <PageHeader
         title="Laporan"
         sub="Grafik pemasukan vs pengeluaran per bulan dan pengeluaran per kategori (transfer tidak dihitung)."
@@ -111,7 +111,7 @@ export default function Reports() {
           aria-label="Pilih bulan laporan"
           value={selectedPeriod}
           onChange={(e) => setSelectedPeriod(e.target.value)}
-          className="h-11 min-w-0 max-w-full rounded-lg border border-line bg-bg px-3 text-base outline-none focus:border-accent sm:text-sm"
+          className="h-11 min-w-0 max-w-full rounded-lg border border-line bg-bg px-3 text-base outline-none focus:border-accent"
         >
           {periods.map((p) => (
             <option key={p} value={p}>
@@ -303,7 +303,7 @@ export default function Reports() {
               </div>
             ) : (
               <>
-                <ul className="space-y-2 md:hidden">
+                <ul className="space-y-2 lg:hidden">
                   {categoryBreakdown.map((row) => (
                   <li
                     key={row.id}
@@ -316,8 +316,8 @@ export default function Reports() {
                       />
                       <span className="truncate text-sm">{row.name}</span>
                     </div>
-                    <div className="shrink-0 text-right">
-                      <div className="whitespace-nowrap text-sm font-medium tabular-nums text-red-500">
+                    <div className="max-w-[58%] min-w-0 shrink-0 text-right">
+                      <div className="truncate whitespace-nowrap text-sm font-medium tabular-nums text-red-500">
                         {formatRupiah(row.amount)}
                       </div>
                       <div className="text-xs text-sub tabular-nums">
@@ -327,7 +327,7 @@ export default function Reports() {
                   </li>
                   ))}
                 </ul>
-                <div className="hidden overflow-x-auto md:block">
+                <div className="hidden overflow-x-auto lg:block">
                 <table className="w-full text-left text-sm">
                   <thead className="border-b border-line text-xs text-muted">
                     <tr>
