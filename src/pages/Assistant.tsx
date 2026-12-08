@@ -1,18 +1,16 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import {
   Bot,
   Check,
+  CheckCheck,
   LoaderCircle,
-  MessageCircle,
   Pencil,
   RotateCcw,
   Send,
   Sparkles,
-  UserRound,
   X,
 } from "lucide-react";
 import TransactionModal from "../components/transactions/TransactionModal";
-import { useAuth } from "../auth/AuthContext";
 import { auth } from "../lib/firebase";
 import { buildChatContext, getWibDate } from "../lib/chatContext";
 import { formatRupiah } from "../lib/money";
@@ -23,6 +21,7 @@ interface ChatMessage {
   id: number;
   role: ChatRole;
   content: string;
+  time: string;
 }
 
 interface ChatDraft extends NewTransactionInput {
@@ -43,7 +42,6 @@ interface ActiveDraft {
 }
 
 const MAX_INPUT_CHARS = 1_000;
-const CHAT_STORAGE_KEY = "myos:assistant-chat";
 const SUGGESTIONS = [
   "Ringkas pengeluaran saya bulan ini",
   "Bandingkan pengeluaran tiga bulan terakhir",
@@ -54,22 +52,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function isChatMessage(value: unknown): value is ChatMessage {
-  return (
-    isRecord(value) &&
-    typeof value.id === "number" &&
-    Number.isInteger(value.id) &&
-    (value.role === "user" || value.role === "assistant") &&
-    typeof value.content === "string"
-  );
-}
-
-function readChatMessages(storageKey: string | null): ChatMessage[] {
-  if (!storageKey) return [];
-  const saved = sessionStorage.getItem(storageKey);
-  if (!saved) return [];
-  const parsed: unknown = JSON.parse(saved);
-  return Array.isArray(parsed) ? parsed.filter(isChatMessage) : [];
+function getWibTime(): string {
+  return new Intl.DateTimeFormat("id-ID", {
+    timeZone: "Asia/Jakarta",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date());
 }
 
 function isValidCalendarDate(value: string): boolean {
@@ -172,38 +160,23 @@ function getApiError(status: number): string {
 }
 
 export default function Assistant() {
-  const { user } = useAuth();
   const { wallets, categories, transactions, addTransaction } = useTransactions();
-  const storageKey = user ? `${CHAT_STORAGE_KEY}:${user.uid}` : null;
-  const [messages, setMessages] = useState<ChatMessage[]>(() =>
-    readChatMessages(storageKey),
-  );
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [activeDraft, setActiveDraft] = useState<ActiveDraft | null>(null);
   const [draftModalOpen, setDraftModalOpen] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const messageEndRef = useRef<HTMLDivElement | null>(null);
-  const messageIdRef = useRef(
-    messages.reduce((largestId, message) => Math.max(largestId, message.id), 0),
-  );
+  const messageIdRef = useRef(0);
   const requestIdRef = useRef(0);
   const draftIdRef = useRef(0);
   const savedDraftsRef = useRef(new Set<string>());
   const savingDraftsRef = useRef(new Set<string>());
   const modalDraftRef = useRef<{ id: number; key: string } | null>(null);
 
-  useEffect(() => {
-    if (!storageKey) return;
-    if (messages.length === 0) {
-      sessionStorage.removeItem(storageKey);
-      return;
-    }
-    sessionStorage.setItem(storageKey, JSON.stringify(messages));
-  }, [messages, storageKey]);
-
   const addMessage = (role: ChatRole, content: string) => {
-    const message = { id: ++messageIdRef.current, role, content };
+    const message = { id: ++messageIdRef.current, role, content, time: getWibTime() };
     setMessages((current) => [...current, message]);
     requestAnimationFrame(() => messageEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }));
   };
@@ -228,6 +201,7 @@ export default function Assistant() {
       id: ++messageIdRef.current,
       role: "user",
       content: text,
+      time: getWibTime(),
     };
     const nextHistory = [...messages, userMessage].slice(-12);
     setMessages((current) => [...current, userMessage]);
@@ -394,20 +368,23 @@ export default function Assistant() {
 
   return (
     <section className="mx-auto flex h-[calc(100dvh-12rem)] min-h-[16rem] max-h-[54rem] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-sm lg:h-[min(74dvh,54rem)]">
-      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
+      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-black/10 bg-[#075e54] px-4 py-3 text-white dark:border-white/5 dark:bg-[#202c33] sm:px-5">
         <div className="flex min-w-0 items-center gap-3">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent/10 text-accent">
-            <Sparkles size={19} aria-hidden="true" />
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/15 text-white">
+            <Bot size={21} aria-hidden="true" />
           </span>
           <div className="min-w-0">
             <h1 className="truncate text-base font-semibold">Asisten Keuangan</h1>
-            <p className="truncate text-xs text-sub">Bantu memahami ringkasan dan menyiapkan draf transaksi</p>
+            <p className="flex items-center gap-1.5 truncate text-xs text-white/75">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-300" aria-hidden="true" />
+              Siap membantu
+            </p>
           </div>
         </div>
         <button
           type="button"
           onClick={startNewConversation}
-          className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg border border-line px-3 text-xs font-medium text-sub hover:bg-elevated hover:text-fg sm:text-sm"
+          className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg px-3 text-xs font-medium text-white/80 hover:bg-white/10 hover:text-white sm:text-sm"
         >
           <RotateCcw size={15} aria-hidden="true" />
           <span className="hidden sm:inline">Percakapan baru</span>
@@ -415,11 +392,11 @@ export default function Assistant() {
         </button>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 sm:px-5" role="log" aria-label="Percakapan dengan Asisten" aria-live="polite" aria-relevant="additions text">
+      <div className="chat-wallpaper min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 sm:px-5" role="log" aria-label="Percakapan dengan Asisten" aria-live="polite" aria-relevant="additions text">
         {messages.length === 0 ? (
           <div className="mx-auto flex min-h-full max-w-xl flex-col justify-center py-5 text-center">
-            <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-elevated text-accent">
-              <MessageCircle size={22} aria-hidden="true" />
+            <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-white text-[#075e54] shadow-sm dark:bg-[#202c33] dark:text-emerald-300">
+              <Sparkles size={21} aria-hidden="true" />
             </span>
             <h2 className="mt-4 text-lg font-semibold">Apa yang ingin Anda ketahui?</h2>
             <p className="mt-1 text-sm text-sub">Asisten menggunakan ringkasan data keuangan Anda untuk membantu menjawab.</p>
@@ -430,7 +407,7 @@ export default function Assistant() {
                   key={suggestion}
                   disabled={loading}
                   onClick={() => void sendMessage(suggestion)}
-                  className="min-h-11 rounded-xl border border-line bg-bg px-3 py-2 text-left text-xs text-sub transition-colors hover:border-accent/50 hover:text-fg disabled:opacity-50 sm:text-center"
+                  className="min-h-11 rounded-xl border border-black/5 bg-white px-3 py-2 text-left text-xs text-slate-700 shadow-sm transition-colors hover:border-emerald-600/40 hover:text-slate-950 disabled:opacity-50 dark:border-white/5 dark:bg-[#202c33] dark:text-slate-200 dark:hover:text-white sm:text-center"
                 >
                   {suggestion}
                 </button>
@@ -438,23 +415,26 @@ export default function Assistant() {
             </div>
           </div>
         ) : (
-          <div className="mx-auto flex max-w-2xl flex-col gap-4">
+          <div className="mx-auto flex max-w-2xl flex-col gap-2.5">
             {messages.map((message) => (
-              <div key={message.id} className={`flex items-start gap-2.5 ${message.role === "user" ? "flex-row-reverse" : ""}`}>
-                <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${message.role === "user" ? "bg-accent/10 text-accent" : "bg-elevated text-sub"}`}>
-                  {message.role === "user" ? <UserRound size={15} aria-hidden="true" /> : <Bot size={16} aria-hidden="true" />}
-                </span>
-                <p className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${message.role === "user" ? "rounded-tr-md bg-accent text-bg" : "rounded-tl-md bg-elevated text-fg"}`}>
-                  {message.content}
-                </p>
+              <div key={message.id} className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}>
+                <div className={`max-w-[88%] rounded-2xl px-3.5 pb-2 pt-2.5 shadow-sm sm:max-w-[78%] ${message.role === "user" ? "rounded-tr-sm bg-[#d9fdd3] text-slate-900 dark:bg-[#005c4b] dark:text-white" : "rounded-tl-sm bg-white text-slate-900 dark:bg-[#202c33] dark:text-slate-100"}`}>
+                  <span className="sr-only">{message.role === "user" ? "Anda" : "Asisten"}: </span>
+                  <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{message.content}</p>
+                  <div className={`mt-1 flex items-center justify-end gap-1 text-[10px] ${message.role === "user" ? "text-slate-600 dark:text-emerald-100/70" : "text-slate-500 dark:text-slate-400"}`}>
+                    <time>{message.time}</time>
+                    {message.role === "user" && <CheckCheck size={14} className="text-[#53bdeb] dark:text-emerald-200" aria-label="Terkirim" />}
+                  </div>
+                </div>
               </div>
             ))}
             {loading && (
-              <div className="flex items-center gap-2.5 text-sm text-sub" role="status" aria-label="Asisten sedang mengetik">
-                <span className="grid h-8 w-8 place-items-center rounded-full bg-elevated"><Bot size={16} aria-hidden="true" /></span>
-                <span className="inline-flex items-center gap-2 rounded-2xl bg-elevated px-3.5 py-2.5">
-                  <LoaderCircle size={15} className="animate-spin" aria-hidden="true" />
-                  Asisten sedang mengetik…
+              <div className="flex justify-start" role="status" aria-label="Asisten sedang mengetik">
+                <span className="inline-flex items-center gap-1.5 rounded-2xl rounded-tl-sm bg-white px-4 py-3 shadow-sm dark:bg-[#202c33]">
+                  <span className="sr-only">Asisten sedang mengetik</span>
+                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-500 [animation-delay:-0.2s] dark:bg-slate-300" />
+                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-500 [animation-delay:-0.1s] dark:bg-slate-300" />
+                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-500 dark:bg-slate-300" />
                 </span>
               </div>
             )}
@@ -463,7 +443,7 @@ export default function Assistant() {
         )}
 
         {activeDraft && (
-          <article className="mx-auto mt-5 max-w-2xl rounded-xl border border-accent/40 bg-bg p-4" aria-label="Draf transaksi">
+          <article className="mx-auto mt-5 max-w-2xl rounded-2xl border border-emerald-700/20 bg-white p-4 shadow-md dark:border-emerald-300/20 dark:bg-[#202c33]" aria-label="Draf transaksi">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="text-sm font-semibold">Draf {getTypeLabel(activeDraft.draft.type).toLowerCase()}</h2>
@@ -504,8 +484,8 @@ export default function Assistant() {
         )}
       </div>
 
-      <form onSubmit={handleSubmit} className="shrink-0 border-t border-line bg-surface px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:px-5">
-        <div className="mx-auto flex max-w-2xl items-end gap-2 rounded-xl border border-line bg-bg p-2 focus-within:border-accent/70">
+      <form onSubmit={handleSubmit} className="shrink-0 border-t border-black/5 bg-[#f0f2f5] px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 dark:border-white/5 dark:bg-[#202c33] sm:px-5">
+        <div className="mx-auto flex max-w-2xl items-end gap-2 rounded-3xl border border-black/5 bg-white p-1.5 focus-within:border-emerald-700/40 dark:border-white/5 dark:bg-[#2a3942]">
           <label className="sr-only" htmlFor="assistant-message">Tulis pesan</label>
           <textarea
             id="assistant-message"
@@ -521,9 +501,9 @@ export default function Assistant() {
               }
             }}
             placeholder="Tanyakan tentang keuangan Anda…"
-            className="max-h-32 min-h-11 min-w-0 flex-1 resize-y bg-transparent px-2 py-2.5 text-base text-fg outline-none placeholder:text-muted disabled:opacity-60"
+            className="max-h-32 min-h-11 min-w-0 flex-1 resize-y bg-transparent px-3 py-2.5 text-base text-slate-900 outline-none placeholder:text-slate-500 disabled:opacity-60 dark:text-white dark:placeholder:text-slate-400"
           />
-          <button type="submit" disabled={loading || !input.trim()} aria-label="Kirim pesan" className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-accent text-bg hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40">
+          <button type="submit" disabled={loading || !input.trim()} aria-label="Kirim pesan" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#00a884] text-white hover:bg-[#008f70] disabled:cursor-not-allowed disabled:opacity-40">
             {loading ? <LoaderCircle size={18} className="animate-spin" aria-hidden="true" /> : <Send size={17} aria-hidden="true" />}
           </button>
         </div>

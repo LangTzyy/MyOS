@@ -34,6 +34,15 @@ body {
 .mobile-bottom-navigation {
   padding-bottom: env(safe-area-inset-bottom);
 }
+.chat-wallpaper {
+  background-color: #efeae2;
+  background-image: radial-gradient(circle, rgb(120 105 84 / 0.12) 0.8px, transparent 0.9px);
+  background-size: 22px 22px;
+}
+.dark .chat-wallpaper {
+  background-color: #0b141a;
+  background-image: radial-gradient(circle, rgb(148 163 184 / 0.09) 0.8px, transparent 0.9px);
+}
 .safe-sheet-bottom {
   padding-bottom: calc(1.25rem + env(safe-area-inset-bottom));
 }
