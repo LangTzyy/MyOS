@@ -171,9 +171,10 @@ Hook `useTransactions()` menyediakan:
 Satu `useEffect` yang bergantung pada `user.uid` membuat satu listener untuk
 setiap subkoleksi dan membersihkan ketiganya melalui fungsi unsubscribe.
 
-### Kunci `localStorage`
+### Kunci Penyimpanan Browser
 - `"myfinance:data"`: hanya dipakai untuk membaca dan mengimpor data versi lokal yang sudah ada. Data tidak dihapus otomatis; pengguna dapat menghapusnya setelah impor berhasil.
 - `"myos:sidebar"`: menyimpan status sidebar (`"1"` untuk ramping/ciut, `"0"` untuk lebar). Key ini baru ditulis setelah pengguna mengubah mode; sebelum ada pilihan, mode awal mengikuti lebar layar.
+- `"myos:assistant-chat:<uid>"` di `sessionStorage`: menyimpan riwayat percakapan Asisten per akun selama tab browser terbuka; riwayat tersedia kembali setelah navigasi atau pemuatan ulang halaman dan berakhir saat tab ditutup.
 
 ---
 
@@ -199,7 +200,7 @@ setiap subkoleksi dan membersihkan ketiganya melalui fungsi unsubscribe.
 ### Asisten Keuangan
 - Halaman `/asisten` memanggil `/api/chat` dengan Firebase ID token baru dari `auth.currentUser.getIdToken()` pada setiap permintaan. `VITE_API_BASE_URL` dapat mengatur base URL; endpoint saat ini dipanggil dari origin yang sama dan tidak membuka CORS lintas-origin.
 - Konteks berisi tanggal WIB, saldo dompet dari `computeWalletBalance`, daftar kategori, dan ringkasan tiga bulan dari `getTotals` serta `getExpenseByCategory`. Catatan transaksi tidak dikirim dan konteks dibatasi di bawah 8.000 karakter.
-- Riwayat percakapan dan draf hanya berada di state React dan hilang saat refresh. Maksimal 12 pesan terakhir dikirim ke API. Balasan model dirender sebagai teks biasa.
+- Riwayat percakapan disimpan per akun di `sessionStorage`, sehingga tetap tersedia setelah navigasi atau refresh dalam tab yang sama dan dihapus otomatis saat tab ditutup. Draf transaksi tetap hanya berada di state React. Maksimal 12 pesan terakhir dikirim ke API. Balasan model dirender sebagai teks biasa.
 - Draf tidak pernah disimpan otomatis. Klien mencocokkan dompet dan kategori dengan data pengguna, memvalidasi nominal/tanggal, lalu pengguna memilih **Simpan** atau **Ubah** sebelum transaksi ditulis.
 - Konfigurasi server chatbot (`GROQ_API_KEY`, `GROQ_MODEL`, `OWNER_UID`, `FIREBASE_PROJECT_ID`) disimpan sebagai environment variables server di Vercel. Jangan memasukkan kunci Groq ke variabel `VITE_*` atau bundle frontend.
 

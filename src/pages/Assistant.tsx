@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   Bot,
   Check,
@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import TransactionModal from "../components/transactions/TransactionModal";
+import { useAuth } from "../auth/AuthContext";
 import { auth } from "../lib/firebase";
 import { buildChatContext, getWibDate } from "../lib/chatContext";
 import { formatRupiah } from "../lib/money";
@@ -42,6 +43,7 @@ interface ActiveDraft {
 }
 
 const MAX_INPUT_CHARS = 1_000;
+const CHAT_STORAGE_KEY = "myos:assistant-chat";
 const SUGGESTIONS = [
   "Ringkas pengeluaran saya bulan ini",
   "Bandingkan pengeluaran tiga bulan terakhir",
@@ -50,6 +52,24 @@ const SUGGESTIONS = [
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isChatMessage(value: unknown): value is ChatMessage {
+  return (
+    isRecord(value) &&
+    typeof value.id === "number" &&
+    Number.isInteger(value.id) &&
+    (value.role === "user" || value.role === "assistant") &&
+    typeof value.content === "string"
+  );
+}
+
+function readChatMessages(storageKey: string | null): ChatMessage[] {
+  if (!storageKey) return [];
+  const saved = sessionStorage.getItem(storageKey);
+  if (!saved) return [];
+  const parsed: unknown = JSON.parse(saved);
+  return Array.isArray(parsed) ? parsed.filter(isChatMessage) : [];
 }
 
 function isValidCalendarDate(value: string): boolean {
@@ -152,20 +172,35 @@ function getApiError(status: number): string {
 }
 
 export default function Assistant() {
+  const { user } = useAuth();
   const { wallets, categories, transactions, addTransaction } = useTransactions();
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const storageKey = user ? `${CHAT_STORAGE_KEY}:${user.uid}` : null;
+  const [messages, setMessages] = useState<ChatMessage[]>(() =>
+    readChatMessages(storageKey),
+  );
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [activeDraft, setActiveDraft] = useState<ActiveDraft | null>(null);
   const [draftModalOpen, setDraftModalOpen] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const messageEndRef = useRef<HTMLDivElement | null>(null);
-  const messageIdRef = useRef(0);
+  const messageIdRef = useRef(
+    messages.reduce((largestId, message) => Math.max(largestId, message.id), 0),
+  );
   const requestIdRef = useRef(0);
   const draftIdRef = useRef(0);
   const savedDraftsRef = useRef(new Set<string>());
   const savingDraftsRef = useRef(new Set<string>());
   const modalDraftRef = useRef<{ id: number; key: string } | null>(null);
+
+  useEffect(() => {
+    if (!storageKey) return;
+    if (messages.length === 0) {
+      sessionStorage.removeItem(storageKey);
+      return;
+    }
+    sessionStorage.setItem(storageKey, JSON.stringify(messages));
+  }, [messages, storageKey]);
 
   const addMessage = (role: ChatRole, content: string) => {
     const message = { id: ++messageIdRef.current, role, content };
