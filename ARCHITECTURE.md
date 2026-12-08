@@ -14,6 +14,7 @@ Dokumen ini mendefinisikan arsitektur, kontrak data, aturan bisnis, dan panduan 
 - Pengelolaan **Kategori** pemasukan dan pengeluaran (ikon Lucide + warna).
 - Ringkasan **Dashboard** dan grafik **Laporan** (Recharts).
 - Pengaturan **Tema** (Gelap / Terang), **Kategori**, impor data lokal lama, serta penghapusan data cloud.
+- **Asisten Keuangan** di `/asisten` untuk bertanya tentang ringkasan keuangan dan menyiapkan draf transaksi yang harus dikonfirmasi pengguna.
 
 ### Di Luar Lingkup (Tidak Ada Saat Ini)
 - Fitur Anggaran (*Budget*), Target Tabungan (*SavingsGoal*), atau jenis dompet e-wallet terpisah.
@@ -51,6 +52,7 @@ main.tsx
                                 ├── /transaksi   -> Transactions.tsx (+ TransactionModal)
                                 ├── /dompet      -> Wallets.tsx
                                 ├── /laporan     -> Reports.tsx
+                                ├── /asisten     -> Assistant.tsx
                                 └── /pengaturan  -> Settings.tsx (+ CategoryManager)
 ```
 
@@ -80,6 +82,7 @@ Prinsip utama:
 | `src/lib/cn.ts` | Helper `cn()` pembungkus `clsx` |
 | `src/lib/money.ts` | `formatRupiah()` (tanpa desimal, locale `id-ID`) dan `parseRupiah()` |
 | `src/lib/finance.ts` | Kalkulasi saldo, ringkasan periode, daftar bulan, serta cek pemakaian dompet/kategori |
+| `src/lib/chatContext.ts` | Menyusun konteks chatbot berisi saldo, kategori, dan ringkasan tiga bulan dalam zona WIB tanpa catatan transaksi |
 | `src/lib/icons.tsx` | Peta ikon Lucide (`ICON_MAP`), opsi pilihan ikon/warna, dan komponen `<DynamicIcon />` |
 | `src/components/layout/AppLayout.tsx` | Shell aplikasi: satu sidebar responsif, topbar, status loading/error, dan transisi halaman |
 | `src/components/layout/Sidebar.tsx` | Navigasi kiri yang selalu tersedia, logo, profil, menu utama/sekunder, dan kontrol ciut/lebarkan |
@@ -95,6 +98,7 @@ Prinsip utama:
 | `src/pages/Transactions.tsx` | Daftar/tabel transaksi terurut terbaru, filter multi-kriteria, pencarian, dan CRUD transaksi |
 | `src/pages/Wallets.tsx` | Total saldo, kartu dompet, CRUD dompet, dan navigasi ke transaksi per dompet |
 | `src/pages/Reports.tsx` | Filter bulan, metrik ringkas, chart Recharts arus kas bulanan & pengeluaran per kategori |
+| `src/pages/Assistant.tsx` | Chat API, konteks keuangan, validasi dan konfirmasi draf transaksi di sisi klien |
 | `src/pages/Settings.tsx` | Pengaturan tema, manajemen kategori, impor data lokal, dan hapus semua data cloud |
 
 ---
@@ -126,6 +130,7 @@ Prinsip utama:
 - **Total Pemasukan, Pengeluaran, & Selisih** (`getTotals(transactions, period?)`):
   - Hanya menghitung transaksi `"income"` dan `"expense"`.
   - Transaksi `"transfer"` **tidak pernah** dihitung sebagai pemasukan maupun pengeluaran.
+- **Pengeluaran per Kategori** (`getExpenseByCategory`): hanya menjumlah transaksi `"expense"`; transfer dikecualikan.
 
 ### Aturan Validasi & Integritas
 - **Nominal**: harus bilangan bulat `> 0` pada transaksi; saldo awal dompet harus bilangan bulat `>= 0`. Input diparsing dengan `parseRupiah()` dan ditampilkan dengan `formatRupiah()`.
@@ -175,11 +180,11 @@ setiap subkoleksi dan membersihkan ketiganya melalui fungsi unsubscribe.
 ## 7. Routing, Navigasi, & Konvensi UI
 
 ### Rute & Deep-Link
-- Rute aktif: `/dashboard`, `/transaksi`, `/dompet`, `/laporan`, `/pengaturan`.
+- Rute aktif: `/dashboard`, `/transaksi`, `/dompet`, `/laporan`, `/asisten`, `/pengaturan`.
 - Halaman **Dompet** menautkan setiap kartu ke `/transaksi?dompet=<walletId>`. Halaman **Transaksi** membaca query param `dompet` untuk memfilter daftar transaksi dompet tersebut secara otomatis, dan menyinkronkan perubahan filter dompet dengan URL.
 
 ### Shell dan Navigasi Responsif
-- Aplikasi memakai satu sidebar kiri pada seluruh ukuran layar. Tidak ada bottom tab bar, hamburger, atau drawer navigasi.
+- Aplikasi memakai satu sidebar kiri pada layar besar. Di mobile, navigasi bawah menampilkan empat menu utama dan tombol **Lainnya** yang membuka menu Asisten dan Pengaturan.
 - Lebar sidebar lebar adalah 240 px dan mode ramping 64 px. Pada layar mulai 1024 px, mode awal lebar; di bawah 1024 px, mode awal ramping. Bila belum ada preferensi tersimpan, perubahan ukuran layar menyesuaikan mode awal tersebut.
 - Di bawah 1024 px, sidebar ramping tetap mengambil ruang 64 px di layout. Ketika dilebarkan, sidebar tampil tetap di atas konten dengan overlay gelap; memilih menu atau overlay menutupnya kembali ke mode ramping tanpa menggeser konten.
 - Tombol ciut/lebarkan berada di bagian atas sidebar. Mode ramping menampilkan ikon menu dengan `title` sebagai tooltip. Menu diambil dari `mainNav` dan `secondaryNav` pada `src/routes/nav.ts`; menu sekunder diletakkan di bagian bawah daftar dan halaman aktif ditandai oleh `NavLink`.
@@ -190,6 +195,13 @@ setiap subkoleksi dan membersihkan ketiganya melalui fungsi unsubscribe.
 - **`ConfirmDialog`**: Digunakan untuk konfirmasi hapus; mendukung alasan pemblokiran, operasi async, serta keyword `HAPUS` pada penghapusan semua data.
 - **Shell navigasi**: `AppLayout` mengatur sidebar, topbar, konten rute, dan overlay sidebar pada layar sempit. `Sidebar` mengatur tampilan ramping/lebar dan menutup kembali setelah navigasi pada layar sempit.
 - **Tema**: Menggunakan CSS variables RGB triplets (`--bg`, `--surface`, `--elevated`, `--line`, `--fg`, `--sub`, `--muted`, `--accent`) sehingga seluruh komponen Tailwind maupun chart Recharts (`stroke="rgb(var(--line))"`, `fill="rgb(var(--accent))"`, dll.) beradaptasi otomatis antara mode Gelap dan Terang.
+
+### Asisten Keuangan
+- Halaman `/asisten` memanggil `/api/chat` dengan Firebase ID token baru dari `auth.currentUser.getIdToken()` pada setiap permintaan. `VITE_API_BASE_URL` dapat mengatur base URL; endpoint saat ini dipanggil dari origin yang sama dan tidak membuka CORS lintas-origin.
+- Konteks berisi tanggal WIB, saldo dompet dari `computeWalletBalance`, daftar kategori, dan ringkasan tiga bulan dari `getTotals` serta `getExpenseByCategory`. Catatan transaksi tidak dikirim dan konteks dibatasi di bawah 8.000 karakter.
+- Riwayat percakapan dan draf hanya berada di state React dan hilang saat refresh. Maksimal 12 pesan terakhir dikirim ke API. Balasan model dirender sebagai teks biasa.
+- Draf tidak pernah disimpan otomatis. Klien mencocokkan dompet dan kategori dengan data pengguna, memvalidasi nominal/tanggal, lalu pengguna memilih **Simpan** atau **Ubah** sebelum transaksi ditulis.
+- Konfigurasi server chatbot (`GROQ_API_KEY`, `GROQ_MODEL`, `OWNER_UID`, `FIREBASE_PROJECT_ID`) disimpan sebagai environment variables server di Vercel. Jangan memasukkan kunci Groq ke variabel `VITE_*` atau bundle frontend.
 
 ---
 

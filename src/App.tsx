@@ -8,6 +8,7 @@ import Transactions from "./pages/Transactions";
 import Wallets from "./pages/Wallets";
 import Reports from "./pages/Reports";
 import Settings from "./pages/Settings";
+import Assistant from "./pages/Assistant";
 import { TransactionProvider } from "./store/TransactionContext";
 
 export default function App() {
@@ -48,6 +49,7 @@ export default function App() {
           <Route path="/transaksi" element={<Transactions />} />
           <Route path="/dompet" element={<Wallets />} />
           <Route path="/laporan" element={<Reports />} />
+          <Route path="/asisten" element={<Assistant />} />
           <Route path="/pengaturan" element={<Settings />} />
         </Route>
       </Route>

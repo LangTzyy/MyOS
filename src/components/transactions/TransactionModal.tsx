@@ -1,7 +1,7 @@
 import FormModal, { type Field } from "../ui/FormModal";
 import { formatDateYYYYMMDD } from "../../lib/finance";
 import { formatRupiah, parseRupiah } from "../../lib/money";
-import { useTransactions } from "../../store/TransactionContext";
+import { useTransactions, type NewTransactionInput } from "../../store/TransactionContext";
 import type { Transaction, TransactionType } from "../../types";
 import type { RefObject } from "react";
 
@@ -9,6 +9,8 @@ interface Props {
   open: boolean;
   onClose: () => void;
   editing?: Transaction | null;
+  initialValues?: NewTransactionInput | null;
+  onDraftSaved?: () => void;
   defaultWalletId?: string;
   returnFocusRef?: RefObject<HTMLElement | null>;
 }
@@ -17,6 +19,8 @@ export default function TransactionModal({
   open,
   onClose,
   editing,
+  initialValues,
+  onDraftSaved,
   defaultWalletId,
   returnFocusRef,
 }: Props) {
@@ -35,7 +39,7 @@ export default function TransactionModal({
     categories.find((c) => c.type === "expense")?.id ?? "";
 
   const initialWalletId =
-    editing?.walletId ?? defaultWalletId ?? walletOptions[0]?.[0] ?? "";
+    editing?.walletId ?? initialValues?.walletId ?? defaultWalletId ?? walletOptions[0]?.[0] ?? "";
 
   const getFields = (values: Record<string, string>): Field[] => {
     const activeType =
@@ -54,7 +58,7 @@ export default function TransactionModal({
           ["income", "Pemasukan"],
           ["transfer", "Transfer"],
         ],
-        value: editing?.type ?? "expense",
+      value: editing?.type ?? initialValues?.type ?? "expense",
       },
       {
         name: "amount",
@@ -62,14 +66,14 @@ export default function TransactionModal({
         required: true,
         inputMode: "numeric",
         placeholder: "Contoh: 50000",
-        value: editing ? String(editing.amount) : "",
+        value: editing ? String(editing.amount) : initialValues ? String(initialValues.amount) : "",
       },
       {
         name: "date",
         label: "Tanggal",
         type: "date",
         required: true,
-        value: editing?.date ?? formatDateYYYYMMDD(new Date()),
+        value: editing?.date ?? initialValues?.date ?? formatDateYYYYMMDD(new Date()),
       },
       {
         name: "walletId",
@@ -93,6 +97,7 @@ export default function TransactionModal({
             : [["", "— Belum ada dompet —"]],
         value:
           editing?.toWalletId ??
+          initialValues?.toWalletId ??
           wallets.find((w) => w.id !== initialWalletId)?.id ??
           walletOptions[0]?.[0] ??
           "",
@@ -109,6 +114,7 @@ export default function TransactionModal({
             : [["", "— Belum ada kategori —"]],
         value:
           editing?.categoryId ??
+          initialValues?.categoryId ??
           (activeType === "income" ? defaultIncomeCat : defaultExpenseCat),
         visible: (v) => v.type !== "transfer",
       },
@@ -116,7 +122,7 @@ export default function TransactionModal({
         name: "note",
         label: "Catatan (Opsional)",
         placeholder: "Contoh: Makan siang warteg",
-        value: editing?.note ?? "",
+        value: editing?.note ?? initialValues?.note ?? "",
       },
     ];
   };
@@ -215,7 +221,9 @@ export default function TransactionModal({
     if (editing) {
       return updateTransaction(editing.id, payload);
     }
-    return addTransaction(payload);
+    const result = await addTransaction(payload);
+    if (result.ok && initialValues) onDraftSaved?.();
+    return result;
   };
 
   return (

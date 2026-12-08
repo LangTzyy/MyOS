@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
+import { MoreHorizontal, X } from "lucide-react";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
 import { useAuth } from "../../auth/AuthContext";
@@ -8,8 +9,6 @@ import { mainNav, secondaryNav } from "../../routes/nav";
 import { useTransactions } from "../../store/TransactionContext";
 
 const SIDEBAR_STORAGE_KEY = "myos:sidebar";
-const mobileNav = [...mainNav, ...secondaryNav].slice(0, 5);
-
 function initialCollapsedState() {
   const saved = localStorage.getItem(SIDEBAR_STORAGE_KEY);
   if (saved !== null) return saved === "1";
@@ -17,42 +16,92 @@ function initialCollapsedState() {
 }
 
 function MobileBottomNavigation({ pathname }: { pathname: string }) {
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreActive = secondaryNav.some(({ to }) => pathname === to);
+
   return (
-    <nav
-      aria-label="Navigasi utama"
-      className="mobile-bottom-navigation fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-surface/95 px-1 pt-1.5 backdrop-blur lg:hidden"
-    >
-      {mobileNav.map(({ to, label, icon: Icon }) => (
-        <NavLink
-          key={to}
-          to={to}
-          end
-          className={({ isActive }) =>
-            `relative flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 text-[10px] font-medium leading-tight transition-colors ${
-              isActive ? "text-accent" : "text-sub hover:text-fg"
-            }`
-          }
-        >
-          {({ isActive }) => (
-            <>
-              {isActive && (
-                <motion.span
-                  layoutId="mobile-active-tab"
-                  className="absolute inset-1 rounded-lg bg-accent/10"
-                  transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                  aria-hidden="true"
-                />
-              )}
-              <span className="relative z-10 flex flex-col items-center justify-center gap-1">
+    <>
+      {moreOpen && (
+        <>
+          <button
+            type="button"
+            aria-label="Tutup menu Lainnya"
+            onClick={() => setMoreOpen(false)}
+            className="fixed inset-x-0 top-14 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 bg-black/30 lg:hidden"
+          />
+          <nav
+            aria-label="Menu lainnya"
+            className="fixed inset-x-3 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-40 space-y-1 rounded-xl border border-line bg-surface p-2 shadow-2xl lg:hidden"
+          >
+            {secondaryNav.map(({ to, label, icon: Icon }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end
+                onClick={() => setMoreOpen(false)}
+                className={({ isActive }) =>
+                  `flex min-h-12 items-center gap-3 rounded-lg px-3 text-sm font-medium ${isActive ? "bg-accent/10 text-accent" : "text-fg hover:bg-elevated"}`
+                }
+              >
                 <Icon size={19} aria-hidden="true" />
-                <span className="max-w-full truncate">{label}</span>
-              </span>
-              {isActive && <span className="sr-only">(aktif)</span>}
-            </>
+                {label}
+              </NavLink>
+            ))}
+          </nav>
+        </>
+      )}
+      <nav
+        aria-label="Navigasi utama"
+        className="mobile-bottom-navigation fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-surface/95 px-1 pt-1.5 backdrop-blur lg:hidden"
+      >
+        {mainNav.map(({ to, label, icon: Icon }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end
+            className={({ isActive }) =>
+              `relative flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 text-[10px] font-medium leading-tight transition-colors ${
+                isActive ? "text-accent" : "text-sub hover:text-fg"
+              }`
+            }
+          >
+            {({ isActive }) => (
+              <>
+                {isActive && (
+                  <motion.span
+                    layoutId="mobile-active-tab"
+                    className="absolute inset-1 rounded-lg bg-accent/10"
+                    transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="relative z-10 flex flex-col items-center justify-center gap-1">
+                  <Icon size={19} aria-hidden="true" />
+                  <span className="max-w-full truncate">{label}</span>
+                </span>
+                {isActive && <span className="sr-only">(aktif)</span>}
+              </>
+            )}
+          </NavLink>
+        ))}
+        <button
+          type="button"
+          aria-expanded={moreOpen}
+          onClick={() => setMoreOpen((open) => !open)}
+          className={`relative flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 text-[10px] font-medium leading-tight ${moreActive ? "text-accent" : "text-sub hover:text-fg"}`}
+        >
+          {moreActive && (
+            <span className="absolute inset-1 rounded-lg bg-accent/10" aria-hidden="true" />
           )}
-        </NavLink>
-      ))}
-    </nav>
+          {moreOpen ? (
+            <X size={19} aria-hidden="true" />
+          ) : (
+            <MoreHorizontal size={19} aria-hidden="true" />
+          )}
+          <span className="relative z-10">Lainnya</span>
+        </button>
+      </nav>
+    </>
   );
 }
 

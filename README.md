@@ -14,6 +14,7 @@ MyFinance adalah aplikasi web pencatat keuangan pribadi berbahasa Indonesia untu
 - Framer Motion
 - Recharts
 - Lucide React
+- Vercel Functions untuk API server chatbot
 
 ## Menjalankan proyek
 
@@ -28,6 +29,10 @@ npm run dev
 ```
 
 Buka alamat yang ditampilkan Vite di terminal, biasanya `http://localhost:5173`.
+
+### Variabel lingkungan
+
+`VITE_API_BASE_URL` bersifat opsional; jika kosong, aplikasi memanggil `/api/chat` pada origin yang sama. Endpoint saat ini tidak membuka CORS lintas-origin. Untuk deployment Vercel, isi `GROQ_API_KEY`, `GROQ_MODEL` (opsional), `OWNER_UID`, dan `FIREBASE_PROJECT_ID` pada pengaturan environment server Vercel. Jangan awali rahasia server dengan `VITE_` atau menyimpannya di bundle frontend.
 
 Perintah lain yang tersedia:
 
@@ -85,11 +90,18 @@ users/{uid}/transactions/{transactionId}
 | `/transaksi` | Transaksi | Daftar/tabel transaksi dengan filter (bulan, dompet, tipe, kategori), pencarian catatan, dan CRUD pemasukan/pengeluaran/transfer |
 | `/dompet` | Dompet | Total saldo keseluruhan, kartu dompet (`Tunai` / `Rekening`) dengan saldo terhitung, CRUD dompet, dan tautan ke riwayat transaksi per dompet |
 | `/laporan` | Laporan | Grafik Recharts pemasukan vs pengeluaran per bulan serta pengeluaran per kategori dengan filter bulan (transfer dikecualikan) |
+| `/asisten` | Asisten | Tanya jawab dengan ringkasan data keuangan dan draf transaksi yang dikonfirmasi sebelum disimpan |
 | `/pengaturan` | Pengaturan | Toggle tema, CRUD kategori, impor data lama dari localStorage, dan penghapusan data cloud |
 
 Semua halaman aplikasi memerlukan login Google. Pengunjung yang belum login hanya
 melihat halaman Login; sesi disimpan dengan Firebase Auth local persistence.
 Rute `/` diarahkan ke `/dashboard`.
+
+Asisten mengirim maksimal 12 pesan terakhir beserta konteks ringkasan (tanpa
+catatan transaksi) ke `/api/chat` dengan Firebase ID token terbaru. Riwayat chat
+hanya berada di state halaman. Draf dicocokkan dengan dompet dan kategori yang
+tersedia; transaksi baru disimpan hanya setelah pengguna menekan **Simpan** pada
+kartu draf atau menyelesaikan penyimpanan dari modal **Ubah**.
 
 ## Model data dan konvensi
 

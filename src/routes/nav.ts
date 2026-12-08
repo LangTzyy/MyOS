@@ -2,6 +2,7 @@ import {
   ArrowLeftRight,
   BarChart3,
   LayoutDashboard,
+  MessageCircle,
   Settings,
   Wallet,
 } from "lucide-react";
@@ -14,5 +15,6 @@ export const mainNav = [
 ];
 
 export const secondaryNav = [
+  { to: "/asisten", label: "Asisten", icon: MessageCircle },
   { to: "/pengaturan", label: "Pengaturan", icon: Settings },
 ];

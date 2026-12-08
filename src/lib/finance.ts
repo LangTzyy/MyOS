@@ -1,4 +1,4 @@
-import type { Transaction, Wallet } from "../types";
+import type { Category, Transaction, Wallet } from "../types";
 
 /** Mengembalikan tanggal lokal dalam format "YYYY-MM-DD". */
 export function formatDateYYYYMMDD(d: Date): string {
@@ -58,6 +58,29 @@ export function getTotals(
     else if (tx.type === "expense") expense += tx.amount;
   }
   return { income, expense, net: income - expense };
+}
+
+/** Menghitung pengeluaran per kategori untuk periode tertentu; transfer selalu dikecualikan. */
+export function getExpenseByCategory(
+  transactions: readonly Transaction[],
+  categories: readonly Category[],
+  period?: string,
+): { categoryId: string; amount: number }[] {
+  return categories
+    .filter((category) => category.type === "expense")
+    .map((category) => ({
+      categoryId: category.id,
+      amount: transactions.reduce((total, transaction) => {
+        if (
+          transaction.type !== "expense" ||
+          transaction.categoryId !== category.id ||
+          (period !== undefined && !transaction.date.startsWith(period))
+        ) {
+          return total;
+        }
+        return total + transaction.amount;
+      }, 0),
+    }));
 }
 
 /** Mengembalikan label bulan singkat dalam Bahasa Indonesia, mis. "Nov 2026". */
