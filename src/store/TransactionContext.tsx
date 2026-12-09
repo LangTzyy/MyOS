@@ -45,6 +45,7 @@ export type UpdateTransactionInput = Partial<
 export interface ActionResult {
   ok: boolean;
   error?: string;
+  transactionId?: string;
 }
 
 export interface ImportCounts {
@@ -352,10 +353,11 @@ export function TransactionProvider({
 
   const addTransaction = async (
     input: NewTransactionInput,
-  ): Promise<ActionResult> =>
-    performAction(async () => {
+  ): Promise<ActionResult> => {
+    if (!uid) return { ok: false, error: "Sesi pengguna tidak tersedia." };
+    const ref = doc(getCollection("transactions"));
+    const result = await performAction(async () => {
       const now = new Date().toISOString();
-      const ref = doc(getCollection("transactions"));
       const transaction: Transaction = {
         id: ref.id,
         type: input.type,
@@ -374,6 +376,8 @@ export function TransactionProvider({
       };
       await setDoc(ref, transaction);
     });
+    return result.ok ? { ...result, transactionId: ref.id } : result;
+  };
 
   const updateTransaction = async (
     id: string,

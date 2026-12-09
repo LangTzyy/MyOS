@@ -10,6 +10,7 @@ import Reports from "./pages/Reports";
 import Settings from "./pages/Settings";
 import Assistant from "./pages/Assistant";
 import { TransactionProvider } from "./store/TransactionContext";
+import { ChatProvider } from "./chat/ChatContext";
 
 export default function App() {
   const { loading, user } = useAuth();
@@ -31,6 +32,8 @@ export default function App() {
   }
 
   return (
+    <TransactionProvider key={user?.uid ?? "signed-out"}>
+    <ChatProvider>
     <Routes>
       <Route
         path="/login"
@@ -38,11 +41,7 @@ export default function App() {
       />
       <Route element={<ProtectedRoute />}>
         <Route
-          element={
-            <TransactionProvider key={user?.uid}>
-              <AppLayout />
-            </TransactionProvider>
-          }
+          element={<AppLayout />}
         >
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="/dashboard" element={<Dashboard />} />
@@ -55,5 +54,7 @@ export default function App() {
       </Route>
       <Route path="*" element={<Navigate to={user ? "/dashboard" : "/login"} replace />} />
     </Routes>
+    </ChatProvider>
+    </TransactionProvider>
   );
 }

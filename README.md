@@ -45,6 +45,8 @@ npm run preview  # Menjalankan preview build produksi
 
 ```text
 src/
+├── chat/
+│   └── ChatContext.tsx      # State chat aplikasi, sinkronisasi Firestore, dan status draf
 ├── components/
 │   ├── layout/        # Kerangka halaman, sidebar, topbar (breadcrumb dan akun), dan logo
 │   ├── settings/      # Pengelolaan kategori transaksi (CategoryManager)
@@ -80,6 +82,8 @@ persistent local cache. Setelah login, data pengguna berada di subkoleksi:
 users/{uid}/wallets/{walletId}
 users/{uid}/categories/{categoryId}
 users/{uid}/transactions/{transactionId}
+users/{uid}/chats/{chatId}
+users/{uid}/chats/{chatId}/messages/{messageId}
 ```
 
 ## Halaman aplikasi
@@ -98,10 +102,19 @@ melihat halaman Login; sesi disimpan dengan Firebase Auth local persistence.
 Rute `/` diarahkan ke `/dashboard`.
 
 Asisten mengirim maksimal 12 pesan terakhir beserta konteks ringkasan (tanpa
-catatan transaksi) ke `/api/chat` dengan Firebase ID token terbaru. Riwayat chat
-hanya berada di state halaman. Draf dicocokkan dengan dompet dan kategori yang
-tersedia; transaksi baru disimpan hanya setelah pengguna menekan **Simpan** pada
-kartu draf atau menyelesaikan penyimpanan dari modal **Ubah**.
+catatan transaksi) ke `/api/chat` dengan Firebase ID token terbaru. Percakapan
+disimpan di Firestore pada `users/{uid}/chats/{chatId}`, dengan pesan pada
+`users/{uid}/chats/{chatId}/messages/{messageId}`. Provider chat berada di atas
+rute agar state dan permintaan tetap hidup saat berpindah halaman. Pesan pengguna
+disimpan sebelum API dipanggil; kegagalan API tampil sementara dan tidak disimpan
+sebagai pesan. Pesan maksimal 4.000 karakter dan dirender sebagai teks biasa.
+
+Draf divalidasi terhadap dompet dan kategori akun, tetapi tidak pernah disimpan
+otomatis. Tombol **Simpan** membuat transaksi lalu menandai draf sebagai saved;
+status saving yang tertinggal harus diperiksa di halaman Transaksi dan diselesaikan
+manual. Riwayat dapat dihapus per percakapan, atau seluruhnya dari **Pengaturan**
+dengan mengetik `HAPUS`. Penghapusan riwayat hanya menyentuh koleksi chats dan
+messages, terpisah dari **Hapus Semua Data**.
 
 ## Model data dan konvensi
 
